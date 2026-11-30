@@ -47,9 +47,9 @@ export class RuleOutputsHelper {
       put(empty('contato_ramal'));
     }
     if (o.contact === 'EXTENSION') {
-      put(field('contato', 'ramal', 'Ramal'));
+      put(field('contato', 'ramal'));
       put(empty('contato_celular'));
-      put(field('contato_ramal', 'ramal', 'Ramal'));
+      put(field('contato_ramal', 'ramal'));
     }
 
     if (o.sectorLabel === 'AREA') put(field('setor', 'area'));

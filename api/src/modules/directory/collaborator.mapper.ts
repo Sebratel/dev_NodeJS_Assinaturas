@@ -50,14 +50,17 @@ export class CollaboratorMapper {
   }
 
   /**
-   * Departamento do AD no formato "Grupo <Área> - <Time>". O separador é o primeiro hífen com espaço de
-   * pelo menos um lado, para "Ti-Help Desk - Ti" virar área "Ti-Help Desk" e time "Ti".
+   * Área e time a partir do Departamento do AD, sem exigir formato:
+   * - "Área - Time": o separador é o primeiro hífen com espaço de pelo menos um lado, para "Ti-Help Desk - Ti"
+   *   virar área "Ti-Help Desk" e time "Ti";
+   * - sem hífen: o departamento inteiro vale como área e como time ("Auditoria" → time "Auditoria");
+   * - um "Grupo " no começo, como vem hoje do AD, é só tirado do texto (não é exigido).
    */
   static splitDepartment(department: string, aliases: SettingsValues[SettingKeyEnum.VALUE_ALIASES]): { area: string; team: string } {
     const withoutPrefix = department.replace(/^grupo\s+/i, '').trim();
     const match = /\s+-\s*|\s*-\s+/.exec(withoutPrefix);
     const area = match ? withoutPrefix.slice(0, match.index).trim() : withoutPrefix;
-    const team = match ? withoutPrefix.slice(match.index + match[0].length).trim() : '';
+    const team = match ? withoutPrefix.slice(match.index + match[0].length).trim() : withoutPrefix;
     const alias = (field: 'area' | 'team', value: string) =>
       aliases.find((a) => a.field === field && TextHelper.normalize(a.from) === TextHelper.normalize(value))?.to ?? value;
     return { area: alias('area', area), team: alias('team', team) };

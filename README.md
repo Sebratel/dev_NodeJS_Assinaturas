@@ -80,7 +80,13 @@ As regras de 20/11/2026 vêm cadastradas na primeira subida (`api/src/modules/si
 
 As **Configurações** definem o atributo do AD de cada campo. A origem pode ser trocada pela tela, sem mexer no código. Medido em 20/11/2026:
 
-- `department` traz "Grupo Área - Time". A área e o time saem daí, com uma tabela de-para para juntar grafias diferentes.
+- `department` dá a área e o time, sem exigir formato:
+  - "Área - Time": a área vem antes do hífen e o time depois;
+  - sem hífen: o departamento inteiro vale como área e como time;
+  - um "Grupo " no começo, como vem hoje do AD, é só tirado do texto.
+
+  Uma tabela de-para junta grafias diferentes.
+- O ramal sai só com o número. "Ramal" na frente só aparece se uma regra puser esse prefixo. A 1.10.3 tirou o prefixo "Ramal" que a conversão das regras antigas tinha posto sozinha.
 - O nível sai da **1ª palavra do cargo** (`title`), pela tabela de sinônimos. O AD tem 205 grafias de cargo.
 - Celular (`mobile`) e ramal (`ipPhone`) ainda estão vazios para boa parte das pessoas.
 - `telephoneNumber` **não** é o telefone da pessoa: é o 0800.

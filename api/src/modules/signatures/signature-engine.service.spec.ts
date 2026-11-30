@@ -94,7 +94,7 @@ describe('SignatureEngineService', () => {
     });
   });
 
-  it('membro do Suporte mostra "Ramal 4021" e a frase do time; sem ramal no AD fica pendente e o texto some', () => {
+  it('membro do Suporte mostra o ramal (só o número, sem "Ramal" na frente) e a frase do time; sem ramal no AD fica pendente e o texto some', () => {
     const semRamal = engine.evaluate(person({ team: 'Suporte Técnico' }), rules, phrases);
     expect(semRamal.status).toBe(SignatureStatusEnum.PENDING);
     expect(semRamal.decisions.variables.contato_ramal.ruleName).toBe('Atendimento: ramal');
@@ -103,7 +103,7 @@ describe('SignatureEngineService', () => {
 
     const comRamal = engine.evaluate(person({ team: 'suporte tecnico', extension: '4021' }), rules, phrases);
     expect(comRamal.status).toBe(SignatureStatusEnum.READY);
-    expect(comRamal.content.values.contato_ramal).toBe('Ramal 4021');
+    expect(comRamal.content.values.contato_ramal).toBe('4021');
     expect(comRamal.content.values.frase).toBe('Suporte que resolve.');
   });
 
@@ -207,13 +207,13 @@ describe('SignatureEngineService', () => {
     expect(legacy.variables).toEqual(
       expect.arrayContaining([
         { key: 'telefone_0800', source: VariableSourceEnum.TEXT, field: null, text: '0800 1' },
-        { key: 'contato_ramal', source: VariableSourceEnum.FIELD, field: 'ramal', prefix: 'Ramal', suffix: null, text: null },
+        { key: 'contato_ramal', source: VariableSourceEnum.FIELD, field: 'ramal', prefix: null, suffix: null, text: null },
         { key: 'setor', source: VariableSourceEnum.EMPTY, field: null, text: null },
         { key: 'frase', source: VariableSourceEnum.EMPTY, field: null, text: null },
       ]),
     );
     const result = engine.evaluate(person({ extension: '77' }), [rule('Antiga', 0, legacy.variables ?? [])], phrases);
-    expect(result.content.values).toMatchObject({ telefone_0800: '0800 1', contato: 'Ramal 77', setor: '', frase: '' });
+    expect(result.content.values).toMatchObject({ telefone_0800: '0800 1', contato: '77', setor: '', frase: '' });
   });
 
   describe('perfis de frase', () => {

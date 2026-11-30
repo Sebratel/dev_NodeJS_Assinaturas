@@ -93,12 +93,7 @@ export const DEFAULT_SIGNATURE_RULES: Array<Omit<SignatureRule, 'id'>> = [
       { field: 'level', operator: RuleOperatorEnum.IN, values: [CollaboratorLevelEnum.MEMBER] },
     ],
     outputs: {
-      variables: [
-        field('contato', 'ramal', 'Ramal'),
-        empty('contato_celular'),
-        field('contato_ramal', 'ramal', 'Ramal'),
-        field('setor', 'time'),
-      ],
+      variables: [field('contato', 'ramal'), empty('contato_celular'), field('contato_ramal', 'ramal'), field('setor', 'time')],
     },
   },
 ];
