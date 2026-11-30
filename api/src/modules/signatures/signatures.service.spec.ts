@@ -114,3 +114,51 @@ describe('SignaturesService.simulate · prévia da assinatura no editor de regra
     expect((await service().simulate(draft)).preview).toBeNull();
   });
 });
+
+describe('SignaturesService.simulate · escolha que outra regra derruba', () => {
+  const B2B = { ruleId: 'r1', ruleName: 'B2B: 0800 e celular da empresa', priority: 10 };
+  /** Edita a regra geral (r0): {{setor}} = Nome e {{contato_ramal}} vazio. */
+  const geral = (extra: Partial<SimulateSignatureRuleDTO> = {}): SimulateSignatureRuleDTO =>
+    ({
+      id: 'r0',
+      name: DEFAULT_SIGNATURE_RULES[0].name,
+      description: '',
+      priority: 0,
+      active: true,
+      conditions: [],
+      outputs: {
+        templateId: null,
+        variables: [
+          { key: 'setor', source: VariableSourceEnum.FIELD, field: 'nome' },
+          { key: 'contato_ramal', source: VariableSourceEnum.EMPTY },
+        ],
+      },
+      ...extra,
+    }) as SimulateSignatureRuleDTO;
+
+  it('diz a variável que outra regra decide com outro valor, quem vence e em quantas pessoas', async () => {
+    // B2B (10) põe o Time em {{setor}} de Bruno e Carla. {{contato_ramal}} vazio é igual ao do B2B: não conta.
+    const { losses } = await service().simulate(geral());
+    expect(losses).toEqual([{ slot: 'var:setor', people: 2, winners: [{ ...B2B, people: 2 }] }]);
+  });
+
+  it('na prévia: quem decide cada variável e o que a regra perde para esta pessoa', async () => {
+    const { preview } = await service().simulate(geral({ previewCollaboratorId: 'b' }));
+    expect(preview?.values.setor).toBe('Vendas Externo');
+    expect(preview?.lostHere).toEqual([{ slot: 'var:setor', winner: B2B }]);
+    expect(preview?.decidedBy['var:setor']).toEqual(B2B);
+  });
+
+  it('com prioridade acima da que vencia, a escolha vale', async () => {
+    const { losses, preview } = await service().simulate(geral({ priority: 11, previewCollaboratorId: 'b' }));
+    expect(losses).toEqual([]);
+    expect(preview?.lostHere).toEqual([]);
+    expect(preview?.values.setor).toBe('Bruno B2B');
+  });
+
+  it('regra desligada não disputa: sem perdas', async () => {
+    const { losses, preview } = await service().simulate(geral({ active: false, previewCollaboratorId: 'b' }));
+    expect(losses).toEqual([]);
+    expect(preview?.lostHere).toEqual([]);
+  });
+});

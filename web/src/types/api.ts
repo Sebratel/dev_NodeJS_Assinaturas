@@ -383,11 +383,31 @@ export interface RulePreview {
   changed: boolean
   /** Partes que a regra do rascunho decide para esta pessoa. */
   decidedHere: DecisionSlot[]
+  /** Quem decide cada parte desta pessoa ('template', `var:cargo`). Fora daqui = nenhuma regra. */
+  decidedBy: Record<string, RuleRef>
+  /** Partes que a regra do rascunho define, mas que para esta pessoa outra regra decide. */
+  lostHere: Array<{ slot: DecisionSlot; winner: RuleRef }>
+}
+
+/** Regra que decidiu uma parte da assinatura. */
+export interface RuleRef {
+  ruleId: string
+  ruleName: string
+  priority: number
+}
+
+/** Parte que a regra define, mas que outra regra decide (com outro valor) em parte das pessoas que ela pega. */
+export interface RuleSlotLoss {
+  slot: DecisionSlot
+  people: number
+  winners: Array<RuleRef & { people: number }>
 }
 
 export interface RuleSimulation {
   matched: number
   wins: number
+  /** Partes que a regra perde para prioridade maior ou empate. */
+  losses: RuleSlotLoss[]
   sample: PersonSample[]
   before: StatusCount
   after: StatusCount

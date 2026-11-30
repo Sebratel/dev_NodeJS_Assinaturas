@@ -1,10 +1,11 @@
-import { ChevronDown } from 'lucide-react'
+import { ArrowUp, ChevronDown, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTemplateVariables } from '../../hooks/useTemplateVariables'
 import type {
   VariableChoiceValue,
   VariableFormValue,
 } from '../../pages/rules/rule-form'
+import type { RuleRef, RuleSlotLoss } from '../../types/api'
 import { cn } from '../../utils/cn'
 import { Input, Select } from '../ui/Input'
 
@@ -29,6 +30,83 @@ interface VariablesEditorProps {
   focus: { key: string; at: number } | null
   /** Erro por variável. */
   errors?: Record<string, string | undefined>
+  /** Variáveis que esta regra define mas outra regra decide (prioridade maior ou empate), pela variável. */
+  losses?: Record<string, RuleSlotLoss>
+  /** Quantas pessoas a regra pega (denominador do aviso de perda). */
+  matched?: number
+  /** Prioridade desta regra (diz se a outra vence por ser maior ou por empate). */
+  priority?: number
+  /** Quem decide cada variável para a pessoa da prévia (`var:cargo` → regra). */
+  owners?: Record<string, RuleRef> | null
+  /** Sobe a prioridade desta regra (botão do aviso de perda). */
+  onRaisePriority?: (priority: number) => void
+}
+
+const MAX_PRIORITY = 1000
+
+/** Texto do aviso: quem vence a variável e em quantas pessoas. */
+function lossText(loss: RuleSlotLoss, matched: number, priority: number) {
+  const [first, ...rest] = loss.winners
+  const how =
+    first.priority === priority
+      ? `empata com “${first.ruleName}” (prioridade ${first.priority}) e perde`
+      : `vence “${first.ruleName}” (prioridade ${first.priority})`
+  const more = rest.length
+    ? ` e mais ${rest.length} regra${rest.length > 1 ? 's' : ''}`
+    : ''
+  const who =
+    loss.people >= matched
+      ? 'Não vale para ninguém que a regra pega'
+      : `Não vale para ${loss.people} de ${matched} pessoas`
+  return `${who}: ${how}${more}.`
+}
+
+/**
+ * Aviso de que outra regra passa por cima do que esta escolheu (prioridade maior ou empate), com o atalho
+ * para subir a prioridade logo acima da que vence.
+ */
+export function LossNote({
+  loss,
+  matched,
+  priority,
+  onRaisePriority,
+  className,
+}: {
+  loss: RuleSlotLoss
+  matched: number
+  priority: number
+  onRaisePriority?: (priority: number) => void
+  className?: string
+}) {
+  const raiseTo = Math.min(
+    MAX_PRIORITY,
+    Math.max(...loss.winners.map((w) => w.priority)) + 1
+  )
+  return (
+    <div
+      role="status"
+      className={cn(
+        'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-amber-100/70 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+        className
+      )}
+    >
+      <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        {lossText(loss, matched, priority)}
+      </span>
+      {onRaisePriority && raiseTo > priority && (
+        <button
+          type="button"
+          onClick={() => onRaisePriority(raiseTo)}
+          className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white/70 px-2 py-0.5 font-medium hover:bg-white disabled:opacity-50 dark:border-amber-700 dark:bg-amber-900/40 dark:hover:bg-amber-900/70"
+          title="Sobe a prioridade desta regra. Vale para tudo o que ela define: confira o Efeito antes de salvar."
+        >
+          <ArrowUp className="size-3" aria-hidden />
+          Prioridade {raiseTo}
+        </button>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -44,6 +122,11 @@ export function VariablesEditor({
   onActive,
   focus,
   errors = {},
+  losses = {},
+  matched = 0,
+  priority = 0,
+  owners = null,
+  onRaisePriority,
 }: VariablesEditorProps) {
   const info = useTemplateVariables()
   const [showOthers, setShowOthers] = useState(false)
@@ -102,6 +185,9 @@ export function VariablesEditor({
         ? 'Escreva o texto ou escolha Vazio.'
         : undefined)
     const shown = previewValues ? (previewValues[key] ?? null) : null
+    const owner = owners?.[`var:${key}`] ?? null
+    // Aviso só para o que a regra escolheu: "Não muda" já deixa a variável para as outras regras.
+    const loss = decided ? (losses[key] ?? null) : null
     const active = activeVar === key
 
     return (
@@ -155,7 +241,14 @@ export function VariablesEditor({
           {previewValues && (
             <span
               className="block truncate text-[11px] text-on-surface-variant"
-              title={shown || undefined}
+              title={[
+                shown,
+                owner
+                  ? `Decidido por “${owner.ruleName}” (prioridade ${owner.priority})`
+                  : 'Nenhuma regra decide: padrão da variável',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             >
               {shown ? `→ ${shown}` : '→ vazia'}
             </span>
@@ -236,6 +329,15 @@ export function VariablesEditor({
           <p className="col-span-2 text-xs text-rose-700 md:col-span-3 md:col-start-3 dark:text-rose-300">
             {error}
           </p>
+        )}
+        {loss && (
+          <LossNote
+            loss={loss}
+            matched={matched}
+            priority={priority}
+            onRaisePriority={onRaisePriority}
+            className="col-span-2 md:col-span-4 md:col-start-2"
+          />
         )}
       </div>
     )

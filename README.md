@@ -63,6 +63,7 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
 - A lista de regras vem da **prioridade maior para a menor**, que é a ordem em que vencem.
 - **Padrão sem regra:** a variável com nome de campo mostra o campo (`{{cargo}}` → Cargo). `{{setor}}` mostra o Time. As demais ficam vazias.
 - Em cada variável, e no modelo, vence a regra de **prioridade maior**. Uma regra só mexe no que define.
+- Quando outra regra passa por cima de uma escolha (prioridade maior ou empate, com valor diferente), o editor avisa na própria linha: quantas pessoas, qual regra vence e com que prioridade. O botão **Prioridade N** sobe esta regra para logo acima da que vence. Isso vale para tudo o que a regra define, então confira o Efeito antes de salvar.
 - Se duas regras com a **mesma prioridade** decidirem diferente a mesma variável, o status fica **Conflito em `{{variavel}}`** e a tela aponta quais são as regras.
 - **Pendência:** celular corporativo, celular informado, ramal e 0800 escolhidos por regra (direto ou dentro de um texto) e vazios no AD deixam a pessoa **Pendente**.
 - **Regras gravadas antes da 1.8.0** (0800, Contato, "Antes do cargo", Frase) são convertidas em variáveis na leitura, com o mesmo resultado. O banco só muda quando a regra é salva de novo; não há migration.
