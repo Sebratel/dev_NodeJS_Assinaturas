@@ -156,6 +156,18 @@ export function RuleSignaturePanel({
               {preview.decidedHere.map(slotLabel).join(', ')}.
             </p>
           )}
+          {preview.lostHere.length > 0 && (
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              Outra regra passa por cima para {preview.name.split(' ')[0]}:{' '}
+              {preview.lostHere
+                .map(
+                  ({ slot, winner }) =>
+                    `${slotLabel(slot)} (“${winner.ruleName}”, prioridade ${winner.priority})`
+                )
+                .join(', ')}
+              .
+            </p>
+          )}
         </div>
       )}
     </section>

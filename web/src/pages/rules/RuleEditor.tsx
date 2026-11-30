@@ -4,7 +4,10 @@ import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ConditionsEditor } from '../../components/rules/ConditionsEditor'
-import { VariablesEditor } from '../../components/rules/VariablesEditor'
+import {
+  LossNote,
+  VariablesEditor,
+} from '../../components/rules/VariablesEditor'
 import { Button } from '../../components/ui/Button'
 import { Drawer } from '../../components/ui/Drawer'
 import { ReadOnlyNote } from '../../components/ui/ReadOnlyNote'
@@ -58,6 +61,20 @@ export function RuleEditor({ rule, initial, onClose }: RuleEditorProps) {
   // Assinatura ao lado: simulação do rascunho, variável em foco e pedido de foco vindo da assinatura.
   const sim = useRuleSimulation(formToInput(values), rule?.id, draftReady)
   const preview = sim.simulation.data?.preview ?? null
+  // Variável → onde outra regra passa por cima da escolha desta (prioridade maior ou empate).
+  const losses = useMemo(
+    () =>
+      Object.fromEntries(
+        (sim.simulation.data?.losses ?? [])
+          .filter((loss) => loss.slot.startsWith('var:'))
+          .map((loss) => [loss.slot.slice('var:'.length), loss])
+      ),
+    [sim.simulation.data]
+  )
+  const templateLoss =
+    sim.simulation.data?.losses.find((loss) => loss.slot === 'template') ?? null
+  const raisePriority = (next: number) =>
+    form.setValue('priority', next, { shouldValidate: true, shouldDirty: true })
   const info = useTemplateVariables()
   const [activeVar, setActiveVar] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ key: string; at: number } | null>(null)
@@ -265,6 +282,14 @@ export function RuleEditor({ rule, initial, onClose }: RuleEditorProps) {
                 ))}
               </Select>
             </Field>
+            {templateLoss && values.outputs?.templateId && (
+              <LossNote
+                loss={templateLoss}
+                matched={sim.simulation.data?.matched ?? 0}
+                priority={values.priority}
+                onRaisePriority={raisePriority}
+              />
+            )}
             <Controller
               control={control}
               name="outputs.variables"
@@ -276,6 +301,11 @@ export function RuleEditor({ rule, initial, onClose }: RuleEditorProps) {
                   activeVar={activeVar}
                   onActive={setActiveVar}
                   focus={focus}
+                  losses={losses}
+                  matched={sim.simulation.data?.matched ?? 0}
+                  priority={values.priority}
+                  owners={preview?.decidedBy ?? null}
+                  onRaisePriority={raisePriority}
                   onChange={(next) =>
                     form.setValue('outputs.variables', next, {
                       shouldValidate: true,

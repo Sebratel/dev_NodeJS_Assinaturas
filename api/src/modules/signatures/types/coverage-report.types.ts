@@ -35,6 +35,22 @@ export interface PhraseProfileSimulation {
   sample: Array<PersonSample & { phraseBefore: string }>;
 }
 
+/** Regra que decidiu uma parte da assinatura. */
+export interface RuleRef {
+  ruleId: string;
+  ruleName: string;
+  priority: number;
+}
+
+/** Parte que a regra do rascunho define, mas que outra regra decide em parte das pessoas que ela pega. */
+export interface RuleSlotLoss {
+  slot: DecisionSlot;
+  /** Pessoas (das que a regra pega) em que outra regra decide esta parte. */
+  people: number;
+  /** Quem vence, com quantas pessoas cada; mais pessoas primeiro. */
+  winners: Array<RuleRef & { people: number }>;
+}
+
 /** Assinatura de uma pessoa como ficaria com a regra do rascunho (prévia no editor de regra). */
 export interface RulePreview {
   collaboratorId: string;
@@ -61,11 +77,17 @@ export interface RulePreview {
   changed: boolean;
   /** Partes da assinatura desta pessoa que a regra do rascunho decide. */
   decidedHere: DecisionSlot[];
+  /** Quem decide cada parte desta pessoa ('template', `var:cargo`). Fora daqui = nenhuma regra (padrão do campo). */
+  decidedBy: Record<string, RuleRef>;
+  /** Partes que a regra do rascunho define, mas que para esta pessoa outra regra decide. */
+  lostHere: Array<{ slot: DecisionSlot; winner: RuleRef }>;
 }
 
 export interface RuleSimulation {
   matched: number;
   wins: number;
+  /** Partes que a regra define e perde (para prioridade maior ou empate) em alguma das pessoas que ela pega. */
+  losses: RuleSlotLoss[];
   sample: PersonSample[];
   before: Record<SignatureStatusEnum, number>;
   after: Record<SignatureStatusEnum, number>;

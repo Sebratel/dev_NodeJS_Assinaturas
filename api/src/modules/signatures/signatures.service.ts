@@ -20,7 +20,7 @@ import { ListCollaboratorsQueryDTO } from './dto/list-collaborators-query.dto.js
 import { SimulateSignatureRuleDTO } from './dto/simulate-signature-rule.dto.js';
 import { SignatureEngineService } from './signature-engine.service.js';
 import { GMAIL_SIGNATURE_MAX_LENGTH, SignatureTemplateHelper } from './signature-template.helper.js';
-import { CoverageReport, PhraseProfileSimulation, RulePreview, RuleSimulation } from './types/coverage-report.types.js';
+import { CoverageReport, PhraseProfileSimulation, RulePreview, RuleRef, RuleSimulation } from './types/coverage-report.types.js';
 import { SignatureEvaluation } from './types/signature-evaluation.types.js';
 import { SignatureIssueCodeEnum } from './types/signature-issue-code.enum.js';
 import { SignatureStatusEnum } from './types/signature-status.enum.js';
@@ -229,11 +229,16 @@ export class SignaturesService {
     const draftRule: SignatureRule = { id: draft.id ?? 'draft', ...SignatureRulesService.clean(draft) };
     const nextRules = [...rules.filter((r) => r.id !== draftRule.id), draftRule];
     const nextEvaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, nextRules, phrases, profiles));
-    const matchedPeople = collaborators.filter((c) => this.signatureEngine.matches(c, draftRule));
+    const matchedFlags = collaborators.map((c) => this.signatureEngine.matches(c, draftRule));
+    const matchedPeople = collaborators.filter((_, i) => matchedFlags[i]);
 
     return {
       matched: matchedPeople.length,
       wins: CoverageReportBuilder.winsOf(draftRule.id, nextEvaluations),
+      losses: CoverageReportBuilder.lossesOf(
+        draftRule,
+        nextEvaluations.filter((_, i) => matchedFlags[i]),
+      ),
       sample: matchedPeople.slice(0, 8).map(CoverageReportBuilder.sample),
       before: CoverageReportBuilder.countByStatus(evaluations),
       after: CoverageReportBuilder.countByStatus(nextEvaluations),
@@ -268,6 +273,20 @@ export class SignaturesService {
     const html = render(evaluation);
     const template = templateOf(evaluation);
     const variables = TemplateRenderHelper.variablesOf(template.html);
+    const matched = this.signatureEngine.matches(person, draftRule);
+    const decidedBy: Record<string, RuleRef> = {};
+    if (evaluation.decisions.template) decidedBy.template = CoverageReportBuilder.refOf(evaluation.decisions.template);
+    for (const [key, decision] of Object.entries(evaluation.decisions.variables)) {
+      decidedBy[`var:${key}`] = CoverageReportBuilder.refOf(decision);
+    }
+    // O que o rascunho define e, para esta pessoa, outra regra decide com outro valor (prioridade maior ou empate).
+    const lostHere =
+      matched && draftRule.active
+        ? SignatureEngineService.slotsLostBy(evaluation.decisions, draftRule).map(({ slot, decision }) => ({
+            slot,
+            winner: CoverageReportBuilder.refOf(decision),
+          }))
+        : [];
     return {
       collaboratorId: person.id,
       name: person.name,
@@ -283,9 +302,11 @@ export class SignaturesService {
       values: Object.fromEntries(variables.map((key) => [key, evaluation.content.values[key] ?? ''])),
       htmlLength: html.length,
       gmailLimit: GMAIL_SIGNATURE_MAX_LENGTH,
-      matched: this.signatureEngine.matches(person, draftRule),
+      matched,
       changed: html !== render(current[index]),
       decidedHere: SignatureEngineService.slotsDecidedBy(evaluation.decisions, draftRule.id),
+      decidedBy,
+      lostHere,
     };
   }
 

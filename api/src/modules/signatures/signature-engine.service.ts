@@ -38,12 +38,7 @@ export class SignatureEngineService {
     const ties: Array<SignatureConflict & { priority: number }> = [];
 
     for (const rule of matched) {
-      const proposals: Array<[DecisionSlot, unknown]> = [
-        ['template', rule.outputs.templateId || null],
-        ...(rule.outputs.variables ?? []).map((v): [DecisionSlot, VariableChoice] => [`var:${v.key}`, SignatureEngineService.choiceOf(v)]),
-      ];
-      for (const [slot, value] of proposals) {
-        if (value === null) continue;
+      for (const [slot, value] of SignatureEngineService.proposalsOf(rule)) {
         const current = SignatureEngineService.decisionOf(decisions, slot);
         if (current && current.priority === rule.priority && JSON.stringify(current.value) !== JSON.stringify(value)) {
           ties.push({ slot, ruleNames: [current.ruleName, rule.name], priority: rule.priority });
@@ -90,6 +85,31 @@ export class SignatureEngineService {
   /** Decisão do modelo ou de uma variável (`var:cargo`). */
   static decisionOf(decisions: SignatureDecisions, slot: DecisionSlot): SlotDecision<unknown> | null {
     return slot === 'template' ? decisions.template : (decisions.variables[slot.slice(4)] ?? null);
+  }
+
+  /** O que a regra propõe para cada parte que define: o modelo (se escolhe um) e cada variável. */
+  static proposalsOf(rule: Pick<SignatureRule, 'outputs'>): Array<[DecisionSlot, unknown]> {
+    const proposals: Array<[DecisionSlot, unknown]> = [
+      ['template', rule.outputs.templateId || null],
+      ...(rule.outputs.variables ?? []).map((v): [DecisionSlot, VariableChoice] => [`var:${v.key}`, SignatureEngineService.choiceOf(v)]),
+    ];
+    return proposals.filter(([, value]) => value !== null);
+  }
+
+  /**
+   * Partes que a regra define mas, nesta avaliação, outra regra decide com valor diferente (prioridade maior ou
+   * empate). Outra regra com o mesmo valor não conta: o resultado é o que esta regra pediu.
+   */
+  static slotsLostBy(
+    decisions: SignatureDecisions,
+    rule: Pick<SignatureRule, 'id' | 'outputs'>,
+  ): Array<{ slot: DecisionSlot; decision: SlotDecision<unknown> }> {
+    return SignatureEngineService.proposalsOf(rule).flatMap(([slot, value]) => {
+      const decision = SignatureEngineService.decisionOf(decisions, slot);
+      return decision && decision.ruleId !== rule.id && JSON.stringify(decision.value) !== JSON.stringify(value)
+        ? [{ slot, decision }]
+        : [];
+    });
   }
 
   /** Partes que a regra venceu: 'template' e/ou `var:<variável>`. */

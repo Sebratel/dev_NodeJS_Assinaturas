@@ -1,8 +1,8 @@
 import { Collaborator } from '../directory/types/collaborator.js';
 import { SignatureRule } from '../signature-rules/types/signature-rule.types.js';
-import { CoverageReport, PersonSample } from './types/coverage-report.types.js';
+import { CoverageReport, PersonSample, RuleRef, RuleSlotLoss } from './types/coverage-report.types.js';
 import { SignatureEngineService } from './signature-engine.service.js';
-import { SignatureEvaluation } from './types/signature-evaluation.types.js';
+import { DecisionSlot, SignatureEvaluation, SlotDecision } from './types/signature-evaluation.types.js';
 import { SignatureIssueCodeEnum } from './types/signature-issue-code.enum.js';
 import { SignatureStatusEnum } from './types/signature-status.enum.js';
 
@@ -22,6 +22,32 @@ export class CoverageReportBuilder {
 
   static sample(person: Collaborator): PersonSample {
     return { id: person.id, name: person.name, team: person.team, level: person.level };
+  }
+
+  /**
+   * Partes que a regra define mas outra regra decide (prioridade maior ou empate), entre as avaliações das pessoas
+   * que ela pega. Regra desligada não disputa nada: lista vazia.
+   */
+  static lossesOf(rule: SignatureRule, evaluations: SignatureEvaluation[]): RuleSlotLoss[] {
+    if (!rule.active) return [];
+    const bySlot = new Map<DecisionSlot, Map<string, RuleRef & { people: number }>>();
+    for (const evaluation of evaluations) {
+      for (const { slot, decision } of SignatureEngineService.slotsLostBy(evaluation.decisions, rule)) {
+        const winners = bySlot.get(slot) ?? new Map<string, RuleRef & { people: number }>();
+        const winner = winners.get(decision.ruleId) ?? { ...CoverageReportBuilder.refOf(decision), people: 0 };
+        winner.people++;
+        winners.set(decision.ruleId, winner);
+        bySlot.set(slot, winners);
+      }
+    }
+    return [...bySlot].map(([slot, winners]) => {
+      const list = [...winners.values()].sort((a, b) => b.people - a.people || b.priority - a.priority);
+      return { slot, people: list.reduce((sum, w) => sum + w.people, 0), winners: list };
+    });
+  }
+
+  static refOf(decision: SlotDecision<unknown>): RuleRef {
+    return { ruleId: decision.ruleId, ruleName: decision.ruleName, priority: decision.priority };
   }
 
   /** Quantas pessoas têm o modelo ou pelo menos uma variável decidida por esta regra. */
