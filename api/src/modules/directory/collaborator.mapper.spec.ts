@@ -14,7 +14,10 @@ describe('CollaboratorMapper', () => {
     ['Grupo Técnica - Infra Implan - Lançamento', 'Técnica', 'Infra Implan - Lançamento'],
     ['Grupo Ti-Help Desk - Ti', 'Ti-Help Desk', 'Ti'],
     ['Grupo Administrativo- Diretoria', 'Administrativo', 'Diretoria'],
-    ['Grupo Terceiros', 'Terceiros', ''],
+    ['Grupo Terceiros', 'Terceiros', 'Terceiros'],
+    ['Auditoria', 'Auditoria', 'Auditoria'],
+    ['Comercial - Auditoria', 'Comercial', 'Auditoria'],
+    ['', '', ''],
   ])('separa "%s" em área "%s" e time "%s"', (department, area, team) => {
     expect(CollaboratorMapper.splitDepartment(department, aliases)).toEqual({ area, team });
   });

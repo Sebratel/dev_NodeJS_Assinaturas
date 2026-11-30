@@ -132,7 +132,10 @@ export const SOURCE_FIELD_LABELS: Record<
   name: { label: 'Nome', hint: 'nome de exibição' },
   email: { label: 'E-mail', hint: 'endereço do Gmail' },
   title: { label: 'Cargo', hint: 'define o nível pela 1ª palavra' },
-  department: { label: 'Departamento', hint: '"Grupo Área - Time"' },
+  department: {
+    label: 'Departamento',
+    hint: '"Área - Time"; sem hífen, vale inteiro como time',
+  },
   company: { label: 'Empresa', hint: '' },
   segment: { label: 'Segmento (B2B)', hint: 'campo a criar no AD' },
   corporateMobile: {
