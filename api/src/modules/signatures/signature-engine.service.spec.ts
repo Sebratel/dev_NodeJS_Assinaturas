@@ -30,6 +30,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     id: 'p1',
     login: 'p1',
     name: 'Fulano',
+    directoryName: 'Fulano',
     email: 'fulano@sebratel.com.br',
     title: 'Analista',
     department: '',
@@ -41,6 +42,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     corporateMobile: '',
     extension: '',
     informedMobile: '',
+    edited: { name: false, informedMobile: false },
     phone0800: '0800 655 1000',
     state: 'RS',
     office: '',
@@ -114,7 +116,22 @@ describe('SignatureEngineService', () => {
     expect(gerente.content.fieldsUsed).toContain('celular_informado');
 
     const semCelular = engine.evaluate(person({ level: CollaboratorLevelEnum.MANAGER }), rules, phrases);
-    expect(semCelular.issues.map((i) => i.code)).toContain(SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE);
+    const pendencia = semCelular.issues.find((i) => i.code === SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE);
+    expect(pendencia?.message).toBe('Sem celular no AD: digite no painel da pessoa.');
+
+    const apagado = engine.evaluate(
+      person({ level: CollaboratorLevelEnum.MANAGER, corporateMobile: '51999990000', edited: { name: false, informedMobile: true } }),
+      rules,
+      phrases,
+    );
+    expect(apagado.issues.find((i) => i.code === SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE)?.message).toBe(
+      'Celular apagado no painel da pessoa.',
+    );
+  });
+
+  it('o nome editado no painel é o que sai em {{nome}}', () => {
+    const editado = person({ name: 'Ana Souza', directoryName: 'Ana Paula de Souza', edited: { name: true, informedMobile: false } });
+    expect(engine.evaluate(editado, rules, phrases).content.values.nome).toBe('Ana Souza');
   });
 
   it('qualquer variável do modelo: campo do AD, texto com campo, vazio; vence a prioridade maior, variável por variável', () => {

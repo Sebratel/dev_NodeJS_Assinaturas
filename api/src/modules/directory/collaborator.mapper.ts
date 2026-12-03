@@ -2,7 +2,7 @@ import { TextHelper } from '../../common/helpers/text.helper.js';
 import { SettingKeyEnum } from '../settings/types/setting-key.enum.js';
 import { SettingsValues } from '../settings/types/settings-values.js';
 import { CollaboratorLevelEnum } from './types/collaborator-level.enum.js';
-import { Collaborator, RawDirectoryEntry } from './types/collaborator.js';
+import { Collaborator, CollaboratorOverride, RawDirectoryEntry } from './types/collaborator.js';
 
 export type MapperSettings = Pick<
   SettingsValues,
@@ -11,8 +11,11 @@ export type MapperSettings = Pick<
 
 /** Traduz a conta do AD para o colaborador que as regras enxergam. Funções puras (testáveis sem banco). */
 export class CollaboratorMapper {
-  /** Devolve null quando a conta fica de fora (OU de serviço, sem e-mail etc.). */
-  static toCollaborator(raw: RawDirectoryEntry, settings: MapperSettings, informedMobile = ''): Collaborator | null {
+  /**
+   * Devolve null quando a conta fica de fora (OU de serviço, sem e-mail etc.).
+   * `override`: o que foi digitado no sistema; cada campo null segue o AD (nome de exibição, celular do AD).
+   */
+  static toCollaborator(raw: RawDirectoryEntry, settings: MapperSettings, override?: CollaboratorOverride | null): Collaborator | null {
     const sources = settings[SettingKeyEnum.FIELD_SOURCES];
     const filters = settings[SettingKeyEnum.DIRECTORY_FILTERS];
     const read = (attribute: string) => String(raw[attribute] ?? '').trim();
@@ -25,11 +28,16 @@ export class CollaboratorMapper {
     const department = read(sources.department);
     const { area, team } = CollaboratorMapper.splitDepartment(department, settings[SettingKeyEnum.VALUE_ALIASES]);
     const title = read(sources.title);
+    const directoryName = read(sources.name) || read('sAMAccountName');
+    const corporateMobile = read(sources.corporateMobile);
+    const editedName = override?.name ?? null;
+    const editedMobile = override?.informedMobile ?? null;
 
     return {
       id: read('objectGUID') || read('sAMAccountName'),
       login: read('sAMAccountName'),
-      name: read(sources.name) || read('sAMAccountName'),
+      name: editedName ?? directoryName,
+      directoryName,
       email,
       title,
       department,
@@ -38,9 +46,10 @@ export class CollaboratorMapper {
       level: CollaboratorMapper.levelFromTitle(title, settings[SettingKeyEnum.LEVEL_SYNONYMS]),
       company: read(sources.company),
       segment: read(sources.segment),
-      corporateMobile: read(sources.corporateMobile),
+      corporateMobile,
       extension: read(sources.extension),
-      informedMobile,
+      informedMobile: editedMobile ?? (corporateMobile ? TextHelper.formatPhone(corporateMobile) : ''),
+      edited: { name: editedName !== null, informedMobile: editedMobile !== null },
       phone0800: read(sources.phone0800),
       state: read(sources.state),
       office: read(sources.office),

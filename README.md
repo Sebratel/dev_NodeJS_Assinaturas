@@ -54,7 +54,14 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
   - **Não muda:** a regra não mexe; vale a de prioridade menor ou o padrão;
   - **Vazio (em branco):** a variável fica vazia, e some junto o bloco `{{#variavel}}…{{/variavel}}` do modelo;
   - **Texto fixo:** por exemplo `0800 365 8000`. Pode citar campos (`Ramal {{ramal}}`); se um campo citado estiver vazio, a variável fica vazia;
-  - **Um campo:** nome, e-mail, cargo, área, time, departamento, empresa, segmento, estado, escritório, celular corporativo, ramal, 0800 do AD, celular informado pela pessoa ou a frase da tela Frases (`api/src/modules/signature-templates/signature-fields.ts`).
+  - **Um campo:** nome, e-mail, cargo, área, time, departamento, empresa, segmento, estado, escritório, celular corporativo, ramal, 0800 do AD, celular informado ou a frase da tela Frases (`api/src/modules/signature-templates/signature-fields.ts`).
+- **Nome e celular editáveis no painel da pessoa** (1.11.0), no quadro **Dados da assinatura**:
+  - **Nome**, para todos: começa com o nome de exibição do AD; o editado vale na assinatura, na lista e na busca (a busca também acha pelo nome do AD);
+  - **Celular**, só quando a regra da pessoa usa o campo *Celular informado*: começa com o celular do AD (`mobile`), formatado; sem celular no AD, fica em branco;
+  - a dica ao lado do rótulo diz de onde vem o valor ("Do AD" ou "No AD: …"); **Voltar ao AD** desfaz a edição num clique;
+  - salvar um valor igual ao do AD não congela nada: o campo continua seguindo o AD;
+  - celular apagado de propósito fica em branco mesmo que o AD tenha um (e a pessoa fica Pendente); nome vazio é recusado;
+  - no banco, `collaborator_overrides` guarda só o digitado: `NULL` = segue o AD.
 - **Prefixo e sufixo** (opcionais, em campo e em texto fixo): por exemplo `Time:` antes do valor (vira "Time: Suporte") ou `· Sebratel` depois. Em branco, sai só o valor, que é o caso do nome. Se o valor estiver vazio na pessoa, prefixo e sufixo também não aparecem. O espaço é automático, exceto depois de `(` e antes de `)`, `,`, `.` e pontuação parecida.
 - **Editor de regra:** ocupa a tela, em duas colunas. À esquerda, as variáveis, na ordem em que aparecem no modelo, numeradas, com o valor que sai para a pessoa da prévia. À direita, a assinatura com cada variável contornada no lugar:
   - **Prévia:** a assinatura de uma pessoa;
@@ -120,7 +127,7 @@ Contrato entre a tela e a API (padrão `padrao-login-sso`):
 | Perfil | Pode |
 |---|---|
 | Visualizador | **Toda conta @sebratel.com.br, sem cadastro.** Ver tudo, simular regras e pré-visualizar modelos. Sincronizar o AD (↻). |
-| Editor | + regras, modelos, frases por time e perfis de frase, de-para de times, níveis do cargo, celular informado. |
+| Editor | + regras, modelos, frases por time e perfis de frase, de-para de times, níveis do cargo, nome e celular da pessoa. |
 | Master | + gravar no Gmail (aplicar, desfazer), automação, origem dos campos do AD, filtros do diretório, teste da delegação e a tela **Usuários**. |
 
 - A API confere o perfil em cada rota (`@RequireRole`; sem ele, basta estar logado). A tela só esconde o que daria 403.

@@ -12,7 +12,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export interface Permissions {
   role: UserRole
   roleLabel: string
-  /** Regras, modelos, frases, celular informado, sinônimos e de-para. */
+  /** Regras, modelos, frases, nome e celular da pessoa, sinônimos e de-para. */
   canEdit: boolean
   /** Gravar no Gmail, desfazer e automação. */
   canApply: boolean

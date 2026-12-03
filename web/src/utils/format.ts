@@ -39,3 +39,15 @@ export function formatPercent(part: number, total: number): string {
   if (!total) return '0%'
   return `${Math.round((part / total) * 100)}%`
 }
+
+/** Igual ao TextHelper.formatPhone da API: 11 dígitos → (51) 99999-0000; 10 → (51) 3333-0000; senão como veio. */
+export function formatPhone(value: string): string {
+  const raw = value.trim()
+  let digits = raw.replace(/\D/g, '')
+  if (digits.startsWith('55') && digits.length > 11) digits = digits.slice(2)
+  if (digits.length === 11)
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
+  if (digits.length === 10)
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
+  return raw
+}

@@ -29,7 +29,7 @@ export function format0800(raw: string): string | null {
 }
 
 const FIELDS: FieldDefinition[] = [
-  { key: 'nome', label: 'Nome', group: 'AD', description: 'Nome de exibição', read: (c) => c.name },
+  { key: 'nome', label: 'Nome', group: 'AD', description: 'Nome de exibição do AD, ou o editado no painel', read: (c) => c.name },
   { key: 'email', label: 'E-mail', group: 'AD', description: 'E-mail da conta', read: (c) => c.email },
   { key: 'cargo', label: 'Cargo', group: 'AD', description: 'Cargo como está no AD', read: (c) => c.title },
   { key: 'area', label: 'Área', group: 'AD', description: 'Área', read: (c) => c.area },
@@ -68,11 +68,14 @@ const FIELDS: FieldDefinition[] = [
   },
   {
     key: 'celular_informado',
-    label: 'Celular informado pela pessoa',
+    label: 'Celular informado',
     group: 'SISTEMA',
-    description: 'Digitado pela própria pessoa, formatado',
+    description: 'Começa com o celular do AD; editável no painel da pessoa',
     read: (c) => (c.informedMobile ? TextHelper.formatPhone(c.informedMobile) : ''),
-    missing: () => ({ code: SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE, message: 'Aguardando a pessoa informar o celular.' }),
+    missing: (c) => ({
+      code: SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE,
+      message: c.edited.informedMobile ? 'Celular apagado no painel da pessoa.' : 'Sem celular no AD: digite no painel da pessoa.',
+    }),
   },
   {
     key: 'frase',

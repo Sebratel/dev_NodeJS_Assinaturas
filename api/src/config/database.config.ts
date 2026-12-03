@@ -6,6 +6,7 @@ import { CreateUsers1795540000000 } from '../migrations/1795540000000-CreateUser
 import { RemoveRamalPrefix1796050000000 } from '../migrations/1796050000000-RemoveRamalPrefix.js';
 import { WidenSignatureColumns1796310000000 } from '../migrations/1796310000000-WidenSignatureColumns.js';
 import { DatesToUtc1796320000000 } from '../migrations/1796320000000-DatesToUtc.js';
+import { CollaboratorOverridesFollowDirectory1796400000000 } from '../migrations/1796400000000-CollaboratorOverridesFollowDirectory.js';
 import { mariadbUtcDriver } from './mariadb-utc.driver.js';
 import { CollaboratorOverrideEntity } from '../modules/directory/entities/collaborator-override.entity.js';
 import { PhraseProfileEntity } from '../modules/phrase-profiles/entities/phrase-profile.entity.js';
@@ -35,6 +36,7 @@ export const MIGRATIONS = [
   RemoveRamalPrefix1796050000000,
   WidenSignatureColumns1796310000000,
   DatesToUtc1796320000000,
+  CollaboratorOverridesFollowDirectory1796400000000,
 ];
 
 /**

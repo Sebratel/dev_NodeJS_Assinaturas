@@ -46,7 +46,10 @@ export interface PaginationMeta {
 export interface Collaborator {
   id: string
   login: string
+  /** Nome que vale no sistema e na assinatura: o editado, se houver; senão o do AD. */
   name: string
+  /** Nome de exibição como está no AD. */
+  directoryName: string
   email: string
   title: string
   department: string
@@ -57,7 +60,10 @@ export interface Collaborator {
   segment: string
   corporateMobile: string
   extension: string
+  /** Celular de {{celular_informado}}: o digitado, se houver; senão o do AD (vazio se não tiver). */
   informedMobile: string
+  /** O que foi digitado no sistema por cima do AD (false = segue o AD). */
+  edited: { name: boolean; informedMobile: boolean }
   phone0800: string
   state: string
   office: string

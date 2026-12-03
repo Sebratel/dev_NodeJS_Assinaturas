@@ -15,7 +15,7 @@ import { googleIntegrationService } from '../../services/report.service'
 import { formatNumber } from '../../utils/format'
 import { LEVEL_LABELS } from '../../utils/labels'
 import { ApplicationHistory } from './ApplicationHistory'
-import { InformedMobileForm } from './InformedMobileForm'
+import { SignatureDataForm } from './SignatureDataForm'
 
 const SEVERITY_TONE = {
   ERROR: 'warning',
@@ -119,12 +119,14 @@ export function CollaboratorDrawer({
               </ul>
             )}
 
-            {evaluation.content.fieldsUsed.includes('celular_informado') && (
-              <InformedMobileForm
-                collaboratorId={person.id}
-                current={person.informedMobile}
-              />
-            )}
+            {/* key: ao salvar ou trocar de pessoa, o formulário recomeça do valor que a API devolveu. */}
+            <SignatureDataForm
+              key={`${person.id}|${person.name}|${person.informedMobile}`}
+              person={person}
+              showMobile={evaluation.content.fieldsUsed.includes(
+                'celular_informado'
+              )}
+            />
 
             <section className="overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest">
               <h3 className="border-b border-outline-variant px-3 py-2 text-sm font-semibold">
@@ -149,6 +151,7 @@ export function CollaboratorDrawer({
               </summary>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
                 {[
+                  ['Nome de exibição', person.directoryName],
                   ['Login', person.login],
                   ['Departamento', person.department],
                   ['Empresa', person.company],

@@ -72,7 +72,8 @@ export class SignaturesService {
     return collaborators
       .map((c, i) => ({ c, e: evaluations[i] }))
       .filter(({ c, e }) => {
-        if (search && ![c.name, c.email, c.title, c.team, c.area].some((v) => TextHelper.normalize(v).includes(search))) return false;
+        const searchable = [c.name, c.directoryName, c.email, c.title, c.team, c.area];
+        if (search && !searchable.some((v) => TextHelper.normalize(v).includes(search))) return false;
         return (
           same(c.area, query.area) &&
           same(c.team, query.team) &&
