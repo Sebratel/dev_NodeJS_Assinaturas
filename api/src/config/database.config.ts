@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { CreateInitialSchema1795450477057 } from '../migrations/1795450477057-CreateInitialSchema.js';
 import { CreateUsers1795540000000 } from '../migrations/1795540000000-CreateUsers.js';
 import { RemoveRamalPrefix1796050000000 } from '../migrations/1796050000000-RemoveRamalPrefix.js';
+import { WidenSignatureColumns1796310000000 } from '../migrations/1796310000000-WidenSignatureColumns.js';
 import { CollaboratorOverrideEntity } from '../modules/directory/entities/collaborator-override.entity.js';
 import { PhraseProfileEntity } from '../modules/phrase-profiles/entities/phrase-profile.entity.js';
 import { SettingEntity } from '../modules/settings/entities/setting.entity.js';
@@ -26,7 +27,12 @@ const ENTITIES = [
  * Migrations do MariaDB, em ordem. Importadas pela classe (e não por glob) para funcionar igual em src (testes) e dist.
  * Migration nova: arquivo `src/migrations/{timestamp}-Nome.ts` e uma linha aqui. Nunca editar uma que já rodou.
  */
-export const MIGRATIONS = [CreateInitialSchema1795450477057, CreateUsers1795540000000, RemoveRamalPrefix1796050000000];
+export const MIGRATIONS = [
+  CreateInitialSchema1795450477057,
+  CreateUsers1795540000000,
+  RemoveRamalPrefix1796050000000,
+  WidenSignatureColumns1796310000000,
+];
 
 /**
  * DB_TYPE=sqljs → arquivo local (desenvolvimento, sem servidor de banco; cria as tabelas sozinho).

@@ -44,6 +44,10 @@ export class SignatureApplicationEntity {
   @Column({ name: 'template_id', type: 'varchar', length: 36, nullable: true })
   templateId: string | null;
 
+  /**
+   * Assinatura que a pessoa tinha no Gmail, guardada antes de gravar (para desfazer). Pode ser grande (imagem colada):
+   * no MariaDB as três colunas de HTML são MEDIUMTEXT (migration WidenSignatureColumns); 'text' aqui serve ao sqljs.
+   */
   @Column({ name: 'previous_signature', type: 'text', nullable: true })
   previousSignature: string | null;
 

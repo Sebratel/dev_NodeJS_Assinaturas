@@ -35,6 +35,8 @@ export interface WriteIndexEntry {
 }
 
 const CONCURRENCY = 3;
+/** Motivo do registro salvo antes de gravar no Gmail; troca para gravada (ou para o erro) quando o Google responde. */
+const UNCONFIRMED_REASON = 'Gravação no Gmail sem confirmação; a assinatura anterior está guardada neste registro.';
 const STATUS_TEXT: Record<SignatureStatusEnum, string> = {
   READY: 'pronta',
   PENDING: 'pendente',
@@ -217,6 +219,8 @@ export class SignatureApplicationsService {
 
   private async applyOne(batch: ApplicationBatch, collaboratorId: string): Promise<void> {
     const base: Partial<SignatureApplicationEntity> = { batchId: batch.id, collaboratorId, email: '', collaboratorName: '' };
+    /** Registro com a cópia da assinatura anterior, salvo antes de mexer no Gmail. */
+    let backup: SignatureApplicationEntity | null = null;
     try {
       const signature = await this.signaturesService.getCollaboratorSignature(collaboratorId);
       const { collaborator, evaluation } = signature;
@@ -249,15 +253,24 @@ export class SignatureApplicationsService {
         return await this.record(batch, base, ApplicationStatusEnum.UNCHANGED, 'Já estava com esta assinatura.');
       }
 
-      const returned = await this.gmail.updateSignature(collaborator.email, primary.sendAsEmail, signature.html);
-      await this.record(
-        batch,
-        { ...base, previousSignature: primary.signature, renderedSignature: signature.html, gmailSignature: returned },
-        ApplicationStatusEnum.APPLIED,
-        '',
+      // A cópia da anterior vai para o banco ANTES de gravar no Gmail. Se o banco recusar, o Gmail fica como estava
+      // (antes, o Gmail era gravado primeiro e uma cópia grande demais se perdia). Até o Gmail confirmar, conta como falha.
+      backup = await this.applicationRepository.save(
+        this.applicationRepository.create({
+          ...base,
+          previousSignature: primary.signature,
+          renderedSignature: signature.html,
+          status: ApplicationStatusEnum.FAILED,
+          reason: UNCONFIRMED_REASON,
+          trigger: batch.trigger,
+          requestedBy: batch.requestedBy,
+        }),
       );
+      const returned = await this.gmail.updateSignature(collaborator.email, primary.sendAsEmail, signature.html);
+      await this.record(batch, { ...backup, gmailSignature: returned }, ApplicationStatusEnum.APPLIED, '');
     } catch (error) {
-      await this.record(batch, base, ApplicationStatusEnum.FAILED, GoogleCredentialsService.errorMessage(error).slice(0, 480));
+      // Com a cópia já salva, a falha fica no mesmo registro (a anterior continua guardada).
+      await this.record(batch, backup ?? base, ApplicationStatusEnum.FAILED, GoogleCredentialsService.errorMessage(error).slice(0, 480));
     }
   }
 
