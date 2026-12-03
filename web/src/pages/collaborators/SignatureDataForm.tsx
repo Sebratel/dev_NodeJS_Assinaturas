@@ -89,6 +89,13 @@ export function SignatureDataForm({
     'Sem celular no AD'
   )
 
+  /** De onde vem o valor, abaixo do campo: quebra linha em vez de alargar a coluna. */
+  const source = (content: ReactNode) => (
+    <p className="text-[11px] leading-4 break-words text-on-surface-variant">
+      {content}
+    </p>
+  )
+
   return (
     <form
       className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container-lowest p-3"
@@ -109,9 +116,8 @@ export function SignatureDataForm({
         <Field
           label="Nome"
           htmlFor="signature-name"
-          hint={nameHint}
           error={errorOf('name')}
-          className="min-w-56 flex-[2]"
+          className="min-w-0 grow-[2] basis-64"
         >
           <Input
             id="signature-name"
@@ -122,14 +128,14 @@ export function SignatureDataForm({
             aria-invalid={Boolean(errorOf('name'))}
             onChange={(e) => setName(e.target.value)}
           />
+          {source(nameHint)}
         </Field>
         {showMobile && (
           <Field
             label="Celular"
             htmlFor="signature-mobile"
-            hint={mobileHint}
             error={errorOf('informedMobile')}
-            className="min-w-44 flex-1"
+            className="min-w-0 grow basis-48"
           >
             <Input
               id="signature-mobile"
@@ -142,6 +148,7 @@ export function SignatureDataForm({
               aria-invalid={Boolean(errorOf('informedMobile'))}
               onChange={(e) => setMobile(e.target.value)}
             />
+            {source(mobileHint)}
           </Field>
         )}
       </div>
