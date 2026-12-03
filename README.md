@@ -113,7 +113,7 @@ Contrato entre a tela e a API (padrão `padrao-login-sso`):
 - **403** (`AUTH_FORBIDDEN`): logado, mas sem acesso (conta fora do domínio ou e-mail não verificado). A tela mostra a mensagem, sem pedir login de novo.
 - **403** (`ROLE_FORBIDDEN`): tem acesso, mas o perfil não alcança a ação. A tela mostra a mensagem e segue normal.
 - **503** (`AUTH_UNAVAILABLE`): a API não conseguiu os certificados do Google. É oscilação: não desloga.
-- O histórico de gravações guarda quem pediu em `requested_by`: o e-mail da pessoa, ou `AUTO` na gravação automática.
+- O histórico de gravações guarda quem pediu em `requested_by`: o e-mail da pessoa, ou `AUTO` na gravação automática. A tela mostra data e hora, há quanto tempo e quem gravou (no histórico da pessoa, no Monitoramento e na coluna **Status** da lista de colaboradores, que traz a última gravação de cada um por `GET /api/v1/signature-applications/latest?collaboratorIds=a,b`).
 
 ### Perfis de acesso (1.2.0)
 
@@ -181,6 +181,8 @@ docker-compose.portainer.yml, .github/workflows/ci.yml
 API REST em `/api/v1/*` com o envelope `{ success, data, meta }`. O health check fica em `/api/health` (sem login, sem envelope).
 
 **Banco:** migration nova = arquivo `api/src/migrations/{timestamp}-Nome.ts` + uma linha em `MIGRATIONS` (`api/src/config/database.config.ts`). Nunca edite uma migration que já rodou. Exceções registradas ao padrão de chave `id`: `settings` (chave `setting_key`) e `collaborator_overrides` (chave = id do colaborador no AD).
+
+**Datas (1.10.6):** tudo em UTC no banco. `created_at`, `updated_at` e `deleted_at` quem preenche é o MariaDB (`CURRENT_TIMESTAMP`), no fuso da sessão; o servidor está em Brasília. Por isso o driver (`api/src/config/mariadb-utc.driver.ts`) põe cada conexão em `time_zone = '+00:00'` antes de qualquer consulta. Até a 1.10.5 isso faltava e tudo aparecia 3 h atrasado ("há 3 horas"); a migration `DatesToUtc` acertou as datas antigas medindo o fuso do servidor ao rodar (com o banco já em UTC, não muda nada). O CI sobe o MariaDB em Brasília e confere que um usuário criado agora volta com a hora de agora.
 
 ## Deploy no Portainer
 

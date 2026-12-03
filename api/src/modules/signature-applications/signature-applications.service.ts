@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BusinessException } from '../../common/exceptions/business.exception.js';
 import { GmailSignatureClient } from '../google-integration/gmail-signature.client.js';
 import { GoogleCredentialsService } from '../google-integration/google-credentials.service.js';
@@ -126,6 +126,22 @@ export class SignatureApplicationsService {
         createdAt: true,
       },
     });
+  }
+
+  /**
+   * Última gravação de cada pessoa pedida, qualquer que seja o resultado (coluna Status da lista de colaboradores).
+   * Quem nunca teve gravação não volta.
+   */
+  async findLatest(collaboratorIds: string[]): Promise<SignatureApplicationEntity[]> {
+    if (!collaboratorIds.length) return [];
+    const rows = await this.applicationRepository.find({
+      where: { collaboratorId: In(collaboratorIds) },
+      order: { createdAt: 'DESC' },
+      select: { id: true, collaboratorId: true, status: true, reason: true, trigger: true, requestedBy: true, createdAt: true },
+    });
+    const latest = new Map<string, SignatureApplicationEntity>();
+    for (const row of rows) if (!latest.has(row.collaboratorId)) latest.set(row.collaboratorId, row);
+    return [...latest.values()];
   }
 
   /**

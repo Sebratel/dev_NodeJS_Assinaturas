@@ -13,6 +13,9 @@ export const queryKeys = {
   templateVariables: ['signature-template-variables'] as const,
   applications: (collaboratorId: string) =>
     ['signature-applications', collaboratorId] as const,
+  /** Mesma raiz das gravações: o fim de um lote (ApplyDialog) já recarrega a coluna Status. */
+  latestApplications: (collaboratorIds: string[]) =>
+    ['signature-applications', 'latest', collaboratorIds] as const,
   phraseProfiles: ['phrase-profiles'] as const,
   automation: ['automation'] as const,
   me: ['me'] as const,

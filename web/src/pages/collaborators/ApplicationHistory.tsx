@@ -1,23 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { Badge, type BadgeTone } from '../../components/ui/Badge'
+import { ApplicationStatusBadge } from '../../components/signature/ApplicationStatusBadge'
+import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ApiError } from '../../services/api-client'
 import { queryKeys } from '../../services/query-keys'
 import { signatureApplicationService } from '../../services/signature-application.service'
-import type { ApplicationStatus } from '../../types/api'
-import { formatRelative } from '../../utils/format'
-import { APPLICATION_STATUS_LABELS, TRIGGER_LABELS } from '../../utils/labels'
-
-const TONES: Record<ApplicationStatus, BadgeTone> = {
-  APPLIED: 'success',
-  UNCHANGED: 'neutral',
-  SKIPPED: 'warning',
-  FAILED: 'danger',
-  RESTORED: 'info',
-}
+import {
+  formatDateTime,
+  formatRelative,
+  formatRequester,
+} from '../../utils/format'
+import { TRIGGER_LABELS } from '../../utils/labels'
 
 /** O que já foi gravado no Gmail desta pessoa; a gravação mais recente pode ser desfeita. */
 export function ApplicationHistory({
@@ -36,9 +32,8 @@ export function ApplicationHistory({
     mutationFn: (id: string) => signatureApplicationService.restore(id),
     onSuccess: () => {
       setConfirmId(null)
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.applications(collaboratorId),
-      })
+      // Raiz das gravações: histórico desta pessoa e a coluna Status da lista.
+      queryClient.invalidateQueries({ queryKey: ['signature-applications'] })
     },
   })
 
@@ -63,17 +58,17 @@ export function ApplicationHistory({
             key={item.id}
             className="flex flex-wrap items-center gap-2 px-3 py-2"
           >
-            <Badge tone={TONES[item.status]}>
-              {APPLICATION_STATUS_LABELS[item.status]}
-            </Badge>
+            <ApplicationStatusBadge status={item.status} />
             {item.trigger && item.trigger !== 'MANUAL' && (
               <Badge tone="info">{TRIGGER_LABELS[item.trigger]}</Badge>
             )}
             <span
-              className="text-xs text-on-surface-variant"
-              title={new Date(item.createdAt).toLocaleString('pt-BR')}
+              className="text-xs tabular-nums text-on-surface-variant"
+              title={item.requestedBy ?? undefined}
             >
-              {formatRelative(item.createdAt)}
+              {formatDateTime(item.createdAt)} · {formatRelative(item.createdAt)}
+              {item.requestedBy && item.requestedBy !== 'AUTO' &&
+                ` · por ${formatRequester(item.requestedBy)}`}
             </span>
             {item.reason && (
               <span className="min-w-0 flex-1 truncate text-xs text-on-surface-variant">

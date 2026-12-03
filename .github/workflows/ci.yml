@@ -163,6 +163,25 @@ jobs:
           curl -fsS http://localhost:3080/api/v1/auth/config | jq -e '.data.hubEnabled == true and .data.hubOnly == false' >/dev/null \
             || { echo "::error::/auth/config inesperado"; exit 1; }
 
+      # created_at é o banco quem preenche (CURRENT_TIMESTAMP), no fuso da sessão. Com o MariaDB em Brasília e a sessão
+      # fora de UTC, tudo saía 3 h atrasado na tela (1.10.6). O usuário criado agora tem de voltar com a hora de agora.
+      - name: Datas do banco saem em UTC com o MariaDB em Brasília
+        run: |
+          offset=$(docker compose $COMPOSE_FILES exec -T mariadb \
+            mariadb -uassinaturas -pci-senha -N -e "SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW())")
+          [ "$offset" = "-10800" ] || { echo "::error::o MariaDB do CI devia estar em Brasília (-10800 s); está em '$offset'"; exit 1; }
+          token=$(node .github/ci/hub-token.mjs ci-hub-secret ci-app-id ci.master@sebratel.com.br)
+          session=$(curl -fsS -H 'Content-Type: application/json' -d "{\"token\":\"$token\"}" \
+            http://localhost:3080/api/v1/auth/hub | jq -r .data.token)
+          auth="Authorization: Bearer $session"
+          curl -fsS -o /dev/null -H "$auth" -H 'Content-Type: application/json' \
+            -d '{"email":"ci.fuso@sebratel.com.br","role":"EDITOR"}' http://localhost:3080/api/v1/users
+          created=$(curl -fsS -H "$auth" http://localhost:3080/api/v1/users \
+            | jq -r '.data[] | select(.email == "ci.fuso@sebratel.com.br") | .createdAt')
+          diff=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
+          echo "createdAt=$created; diferença para agora: ${diff} s"
+          [ "${diff#-}" -lt 120 ] || { echo "::error::usuário criado agora voltou com createdAt $created (${diff} s de diferença)"; exit 1; }
+
       # O Hub exibe o sistema num quadro: o index.html libera o Hub em frame-ancestors (e só ele).
       - name: Hub pode exibir o sistema num quadro
         run: |

@@ -5,6 +5,8 @@ import { CreateInitialSchema1795450477057 } from '../migrations/1795450477057-Cr
 import { CreateUsers1795540000000 } from '../migrations/1795540000000-CreateUsers.js';
 import { RemoveRamalPrefix1796050000000 } from '../migrations/1796050000000-RemoveRamalPrefix.js';
 import { WidenSignatureColumns1796310000000 } from '../migrations/1796310000000-WidenSignatureColumns.js';
+import { DatesToUtc1796320000000 } from '../migrations/1796320000000-DatesToUtc.js';
+import { mariadbUtcDriver } from './mariadb-utc.driver.js';
 import { CollaboratorOverrideEntity } from '../modules/directory/entities/collaborator-override.entity.js';
 import { PhraseProfileEntity } from '../modules/phrase-profiles/entities/phrase-profile.entity.js';
 import { SettingEntity } from '../modules/settings/entities/setting.entity.js';
@@ -32,6 +34,7 @@ export const MIGRATIONS = [
   CreateUsers1795540000000,
   RemoveRamalPrefix1796050000000,
   WidenSignatureColumns1796310000000,
+  DatesToUtc1796320000000,
 ];
 
 /**
@@ -53,7 +56,9 @@ export function buildDatabaseConfig(config: ConfigService): TypeOrmModuleOptions
       migrationsRun: true,
       migrationsTableName: 'typeorm_migrations',
       synchronize: false,
+      // Datas em UTC dos dois lados: o driver lê e grava em UTC, e a sessão também (CURRENT_TIMESTAMP).
       timezone: 'Z',
+      driver: mariadbUtcDriver,
       charset: 'utf8mb4_unicode_ci',
     };
   }

@@ -529,8 +529,22 @@ export interface SignatureApplication {
   signatureStatus: SignatureStatus | null
   templateId: string | null
   trigger: ApplicationTrigger
+  /** E-mail de quem gravou ou AUTO; nulo em registros antigos. */
+  requestedBy: string | null
   createdAt: string
 }
+
+/** Última gravação de uma pessoa (coluna Status da lista de colaboradores). */
+export type LatestApplication = Pick<
+  SignatureApplication,
+  | 'id'
+  | 'collaboratorId'
+  | 'status'
+  | 'reason'
+  | 'trigger'
+  | 'requestedBy'
+  | 'createdAt'
+>
 
 export interface CollaboratorFilterParams {
   search?: string

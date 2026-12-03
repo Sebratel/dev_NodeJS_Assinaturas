@@ -12,6 +12,25 @@ export function formatRelative(iso: string | null | undefined): string {
   return relative.format(Math.round(diffSeconds / 86400), 'day')
 }
 
+/** "03/12/2026 14:32", no fuso do navegador. */
+export function formatDateTime(iso: string | null | undefined): string {
+  return iso
+    ? new Date(iso).toLocaleString('pt-BR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : '—'
+}
+
+/** Quem gravou no Gmail: o usuário (antes do @) ou "automática". Nulo em registros antigos, sem essa informação. */
+export function formatRequester(
+  requestedBy: string | null | undefined
+): string | null {
+  if (!requestedBy) return null
+  if (requestedBy === 'AUTO') return 'automática'
+  return requestedBy.split('@')[0]
+}
+
 export function formatNumber(value: number): string {
   return value.toLocaleString('pt-BR')
 }
