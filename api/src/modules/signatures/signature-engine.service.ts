@@ -20,16 +20,27 @@ import {
   VariableChoice,
 } from './types/signature-evaluation.types.js';
 
+/** Variáveis que o modelo escolhido mostra (null = modelo padrão); devolver null = não se sabe, conta tudo. */
+export type ShownVariablesLookup = (templateId: string | null) => ReadonlySet<string> | null;
+
 /**
  * Motor em cascata: todas as regras ativas que casam se aplicam em ordem de prioridade (menor → maior).
  * O modelo e cada variável do modelo ficam com a regra de maior prioridade que os definiu.
  * Variável que nenhuma regra decide mostra o campo de mesmo nome ({{cargo}} → Cargo) ou fica vazia.
  * Empate de prioridade com valores diferentes no que venceu = conflito.
+ * O status olha só o que aparece na assinatura: campo vazio ou empate numa variável que o modelo da pessoa não mostra
+ * não deixa pendente nem em conflito (com `shownVariables`).
  * Sem estado e sem I/O: recebe tudo por parâmetro.
  */
 @Injectable()
 export class SignatureEngineService {
-  evaluate(collaborator: Collaborator, rules: SignatureRule[], phrases: TeamPhrases, profiles: PhraseProfile[] = []): SignatureEvaluation {
+  evaluate(
+    collaborator: Collaborator,
+    rules: SignatureRule[],
+    phrases: TeamPhrases,
+    profiles: PhraseProfile[] = [],
+    shownVariables?: ShownVariablesLookup,
+  ): SignatureEvaluation {
     const matched = rules
       .filter((rule) => rule.active && this.matches(collaborator, rule))
       .sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name, 'pt-BR'));
@@ -47,8 +58,13 @@ export class SignatureEngineService {
       }
     }
 
-    // Empate só importa se nenhuma regra de prioridade maior decidiu a mesma parte depois.
-    const conflicts = this.mergeTies(ties.filter((t) => SignatureEngineService.decisionOf(decisions, t.slot)?.priority === t.priority));
+    // Variáveis que o modelo da pessoa mostra; null = não se sabe, conta tudo.
+    const shown = shownVariables?.(decisions.template?.value ?? null) ?? null;
+    const visible = (slot: DecisionSlot) => slot === 'template' || !shown || shown.has(slot.slice(4));
+    // Empate só importa se nenhuma regra de prioridade maior decidiu a mesma parte depois, e se a parte aparece.
+    const conflicts = this.mergeTies(
+      ties.filter((t) => visible(t.slot) && SignatureEngineService.decisionOf(decisions, t.slot)?.priority === t.priority),
+    );
     const phrase = this.resolvePhrase(collaborator, phrases, profiles);
     const fields = SignatureFieldsHelper.values(collaborator, { phrase: phrase.text });
     // Base = campos + padrões antigos ({{setor}} = Time). Texto fixo lê daqui (texto gravado na 1.7.0 pode citar {{setor}}).
@@ -57,9 +73,13 @@ export class SignatureEngineService {
     const values: Record<string, string> = { ...base };
     for (const [key, decision] of Object.entries(decisions.variables)) values[key] = SignatureEngineService.valueOf(decision.value, base);
 
-    const fieldsUsed = [...new Set(Object.values(decisions.variables).flatMap((d) => SignatureEngineService.fieldsOf(d.value)))];
+    // Campos que aparecem de fato: os das variáveis decididas que o modelo mostra.
+    const shownDecisions = Object.entries(decisions.variables)
+      .filter(([key]) => visible(`var:${key}`))
+      .map(([, decision]) => decision);
+    const fieldsUsed = [...new Set(shownDecisions.flatMap((d) => SignatureEngineService.fieldsOf(d.value)))];
     const phraseOrigin = this.phraseOriginOf(decisions.variables.frase, phrase.origin);
-    const issues = this.collectIssues(matched, decisions, conflicts, collaborator, fields, phraseOrigin);
+    const issues = this.collectIssues(matched, fieldsUsed, conflicts, collaborator, fields, phraseOrigin);
 
     let status = SignatureStatusEnum.READY;
     if (!matched.length) status = SignatureStatusEnum.NO_RULE;
@@ -228,7 +248,7 @@ export class SignatureEngineService {
 
   private collectIssues(
     matched: SignatureRule[],
-    decisions: SignatureDecisions,
+    fieldsUsed: string[],
     conflicts: SignatureConflict[],
     collaborator: Collaborator,
     fields: Record<string, string>,
@@ -246,13 +266,12 @@ export class SignatureEngineService {
         message: `Empate em "${slotLabel(conflict.slot)}": ${conflict.ruleNames.join(' × ')}. Ajuste a prioridade de uma delas.`,
       });
     }
-    // Campo escolhido por regra (direto ou dentro de um texto) e vazio na pessoa: celular, ramal, 0800.
+    // Campo escolhido por regra (direto ou dentro de um texto), que aparece na assinatura e está vazio na pessoa:
+    // celular, ramal, 0800.
     const missing = new Map<SignatureIssueCodeEnum, SignatureIssue>();
-    for (const decision of Object.values(decisions.variables)) {
-      for (const key of SignatureEngineService.fieldsOf(decision.value)) {
-        const issue = SignatureFieldsHelper.missingIssue(key, collaborator, fields);
-        if (issue && !missing.has(issue.code)) missing.set(issue.code, { ...issue, severity: 'ERROR' });
-      }
+    for (const key of fieldsUsed) {
+      const issue = SignatureFieldsHelper.missingIssue(key, collaborator, fields);
+      if (issue && !missing.has(issue.code)) missing.set(issue.code, { ...issue, severity: 'ERROR' });
     }
     issues.push(...missing.values());
     if (matched.every((r) => r.conditions.length === 0)) {
