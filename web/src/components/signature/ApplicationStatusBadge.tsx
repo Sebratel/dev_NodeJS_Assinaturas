@@ -11,6 +11,10 @@ const TONES: Record<ApplicationStatus, BadgeTone> = {
 }
 
 /** Resultado de uma gravação no Gmail (Gravada, Falhou, Desfeita…). */
-export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }) {
+export function ApplicationStatusBadge({
+  status,
+}: {
+  status: ApplicationStatus
+}) {
   return <Badge tone={TONES[status]}>{APPLICATION_STATUS_LABELS[status]}</Badge>
 }

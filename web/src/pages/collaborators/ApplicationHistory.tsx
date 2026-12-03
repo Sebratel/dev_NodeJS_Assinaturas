@@ -66,8 +66,10 @@ export function ApplicationHistory({
               className="text-xs tabular-nums text-on-surface-variant"
               title={item.requestedBy ?? undefined}
             >
-              {formatDateTime(item.createdAt)} · {formatRelative(item.createdAt)}
-              {item.requestedBy && item.requestedBy !== 'AUTO' &&
+              {formatDateTime(item.createdAt)} ·{' '}
+              {formatRelative(item.createdAt)}
+              {item.requestedBy &&
+                item.requestedBy !== 'AUTO' &&
                 ` · por ${formatRequester(item.requestedBy)}`}
             </span>
             {item.reason && (

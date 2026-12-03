@@ -173,6 +173,7 @@ jobs:
           token=$(node .github/ci/hub-token.mjs ci-hub-secret ci-app-id ci.master@sebratel.com.br)
           session=$(curl -fsS -H 'Content-Type: application/json' -d "{\"token\":\"$token\"}" \
             http://localhost:3080/api/v1/auth/hub | jq -r .data.token)
+          [ -n "$session" ] && [ "$session" != null ] || { echo "::error::não obteve sessão pelo Hub"; exit 1; }
           auth="Authorization: Bearer $session"
           curl -fsS -o /dev/null -H "$auth" -H 'Content-Type: application/json' \
             -d '{"email":"ci.fuso@sebratel.com.br","role":"EDITOR"}' http://localhost:3080/api/v1/users

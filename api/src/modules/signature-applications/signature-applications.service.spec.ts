@@ -114,8 +114,18 @@ describe('SignatureApplicationsService · última gravação por pessoa', () => 
         asked.push(options);
         return [
           { collaboratorId: 'ana', status: 'FAILED', requestedBy: 'AUTO', createdAt: new Date('2026-12-03T15:00:00Z') },
-          { collaboratorId: 'bia', status: 'APPLIED', requestedBy: 'misael.cruz@sebratel.com.br', createdAt: new Date('2026-12-03T14:00:00Z') },
-          { collaboratorId: 'ana', status: 'APPLIED', requestedBy: 'misael.cruz@sebratel.com.br', createdAt: new Date('2026-12-02T10:00:00Z') },
+          {
+            collaboratorId: 'bia',
+            status: 'APPLIED',
+            requestedBy: 'misael.cruz@sebratel.com.br',
+            createdAt: new Date('2026-12-03T14:00:00Z'),
+          },
+          {
+            collaboratorId: 'ana',
+            status: 'APPLIED',
+            requestedBy: 'misael.cruz@sebratel.com.br',
+            createdAt: new Date('2026-12-02T10:00:00Z'),
+          },
         ];
       },
     };
