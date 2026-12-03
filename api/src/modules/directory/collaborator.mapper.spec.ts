@@ -33,6 +33,49 @@ describe('CollaboratorMapper', () => {
     expect(CollaboratorMapper.levelFromTitle(title, synonyms)).toBe(level);
   });
 
+  describe('nome e celular informado', () => {
+    const conta = {
+      objectGUID: 'g1',
+      sAMAccountName: 'ana.souza',
+      displayName: 'Ana Paula de Souza',
+      mail: 'ana.souza@sebratel.com.br',
+      distinguishedName: 'CN=Ana,OU=Grupo Ti - Dev,DC=corp',
+    };
+
+    it('sem edição, seguem o AD: nome de exibição e celular do AD já formatado', () => {
+      const ana = CollaboratorMapper.toCollaborator({ ...conta, mobile: '51999990000' }, settings);
+      expect(ana).toMatchObject({
+        name: 'Ana Paula de Souza',
+        directoryName: 'Ana Paula de Souza',
+        informedMobile: '(51) 99999-0000',
+        edited: { name: false, informedMobile: false },
+      });
+    });
+
+    it('sem celular no AD, o celular informado fica em branco', () => {
+      const ana = CollaboratorMapper.toCollaborator(conta, settings, { name: null, informedMobile: null });
+      expect(ana?.informedMobile).toBe('');
+      expect(ana?.edited.informedMobile).toBe(false);
+    });
+
+    it('o digitado vence o AD, inclusive celular apagado de propósito', () => {
+      const editado = CollaboratorMapper.toCollaborator({ ...conta, mobile: '51999990000' }, settings, {
+        name: 'Ana Souza',
+        informedMobile: '(51) 98888-7777',
+      });
+      expect(editado).toMatchObject({ name: 'Ana Souza', directoryName: 'Ana Paula de Souza', informedMobile: '(51) 98888-7777' });
+      expect(editado?.edited).toEqual({ name: true, informedMobile: true });
+
+      const apagado = CollaboratorMapper.toCollaborator({ ...conta, mobile: '51999990000' }, settings, {
+        name: null,
+        informedMobile: '',
+      });
+      expect(apagado?.informedMobile).toBe('');
+      expect(apagado?.corporateMobile).toBe('51999990000');
+      expect(apagado?.edited).toEqual({ name: false, informedMobile: true });
+    });
+  });
+
   it('deixa de fora conta em OU de serviço e conta sem e-mail', () => {
     const base = { objectGUID: 'g1', sAMAccountName: 'x', displayName: 'X', mail: 'x@sebratel.com.br', department: 'Grupo Ti - Dev' };
     expect(

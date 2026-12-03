@@ -17,7 +17,11 @@ import type {
   AutoApplySettings,
   AutomationOverview,
 } from '../../types/api'
-import { formatNumber, formatRelative } from '../../utils/format'
+import {
+  formatDateTime as dateTime,
+  formatNumber,
+  formatRelative,
+} from '../../utils/format'
 
 const OUTCOME_TONE: Record<AutoApplyRun['outcome'], BadgeTone> = {
   OFF: 'neutral',
@@ -27,14 +31,6 @@ const OUTCOME_TONE: Record<AutoApplyRun['outcome'], BadgeTone> = {
   WAITING_APPROVAL: 'warning',
   ERROR: 'danger',
 }
-const dateTime = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleString('pt-BR', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-      })
-    : '—'
-
 /** Liga/desliga a gravação automática, mostra a última verificação e o que aguarda aprovação. */
 export function AutomationCard({ overview }: { overview: AutomationOverview }) {
   const queryClient = useQueryClient()

@@ -1,6 +1,7 @@
 import type {
   ApplicationBatch,
   CollaboratorFilterParams,
+  LatestApplication,
   SignatureApplication,
 } from '../types/api'
 import { httpClient, unwrap } from './api-client'
@@ -24,6 +25,12 @@ export const signatureApplicationService = {
     unwrap<SignatureApplication[]>(
       httpClient.get('/v1/signature-applications', {
         params: { collaboratorId },
+      })
+    ),
+  latest: (collaboratorIds: string[]) =>
+    unwrap<LatestApplication[]>(
+      httpClient.get('/v1/signature-applications/latest', {
+        params: { collaboratorIds: collaboratorIds.join(',') },
       })
     ),
   restore: (id: string) =>

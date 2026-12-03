@@ -21,6 +21,7 @@ import {
 } from '../../services/collaborator.service'
 import { queryKeys } from '../../services/query-keys'
 import { googleIntegrationService } from '../../services/report.service'
+import { signatureApplicationService } from '../../services/signature-application.service'
 import type {
   CollaboratorFilterParams,
   Level,
@@ -29,6 +30,7 @@ import type {
 import { formatNumber } from '../../utils/format'
 import { ISSUE_LABELS, LEVEL_LABELS, STATUS_LABELS } from '../../utils/labels'
 import { CollaboratorDrawer } from './CollaboratorDrawer'
+import { LastRecordingCell } from './LastRecordingCell'
 
 const PAGE_SIZE = 25
 const CHECKBOX = 'size-4 cursor-pointer accent-[var(--color-primary)]'
@@ -92,6 +94,16 @@ export function CollaboratorsPage() {
   const items = list.data?.items ?? []
   const meta = list.data?.meta
   const pageIds = items.map((p) => p.id)
+  // Coluna Status: última gravação de quem está na página.
+  const latest = useQuery({
+    queryKey: queryKeys.latestApplications(pageIds),
+    queryFn: () => signatureApplicationService.latest(pageIds),
+    enabled: pageIds.length > 0,
+  })
+  const latestById = useMemo(
+    () => new Map((latest.data ?? []).map((a) => [a.collaboratorId, a])),
+    [latest.data]
+  )
   const pageAllSelected =
     allMatching ||
     (pageIds.length > 0 && pageIds.every((id) => selected.has(id)))
@@ -264,7 +276,7 @@ export function CollaboratorsPage() {
               </div>
             )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] text-sm">
+            <table className="w-full min-w-[920px] text-sm">
               <thead>
                 <tr className="bg-surface-container-low text-left text-[10.5px] uppercase tracking-wide text-on-surface-variant">
                   {canApply && (
@@ -283,6 +295,12 @@ export function CollaboratorsPage() {
                   <th className="px-3 py-2 font-semibold">Cargo</th>
                   <th className="px-3 py-2 font-semibold">Modelo</th>
                   <th className="px-3 py-2 font-semibold">Assinatura</th>
+                  <th
+                    className="px-3 py-2 font-semibold"
+                    title="Última gravação no Gmail"
+                  >
+                    Status
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
@@ -348,6 +366,12 @@ export function CollaboratorsPage() {
                             <Badge key={code}>{ISSUE_LABELS[code]}</Badge>
                           ))}
                         </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <LastRecordingCell
+                          application={latestById.get(person.id)}
+                          loading={latest.isPending}
+                        />
                       </td>
                     </tr>
                   )

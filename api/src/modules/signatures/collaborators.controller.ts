@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { RequireRole } from '../auth/auth.decorators.js';
 import { ApiResponseHelper } from '../../common/helpers/api-response.helper.js';
 import { DirectoryService } from '../directory/directory.service.js';
 import { ListCollaboratorsQueryDTO } from './dto/list-collaborators-query.dto.js';
-import { UpdateInformedMobileDTO } from './dto/update-informed-mobile.dto.js';
+import { UpdateCollaboratorOverridesDTO } from './dto/update-collaborator-overrides.dto.js';
 import { SignaturesService } from './signatures.service.js';
 import { UserRoleEnum } from '../users/types/user-role.enum.js';
 
@@ -31,10 +31,11 @@ export class CollaboratorsController {
     return ApiResponseHelper.ok(await this.signaturesService.getCollaboratorSignature(id));
   }
 
+  /** Nome e celular digitados no painel da pessoa (por cima do AD). */
   @RequireRole(UserRoleEnum.EDITOR)
-  @Put(':id/informed-mobile')
-  async updateInformedMobile(@Param('id') id: string, @Body() dto: UpdateInformedMobileDTO) {
-    await this.directoryService.setInformedMobile(id, dto.informedMobile);
+  @Patch(':id/overrides')
+  async updateOverrides(@Param('id') id: string, @Body() dto: UpdateCollaboratorOverridesDTO) {
+    await this.directoryService.updateOverrides(id, dto);
     return ApiResponseHelper.ok(await this.signaturesService.getCollaboratorSignature(id));
   }
 }

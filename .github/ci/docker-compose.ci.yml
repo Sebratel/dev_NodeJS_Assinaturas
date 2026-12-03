@@ -8,6 +8,8 @@ services:
       MARIADB_DATABASE: assinaturas
       MARIADB_USER: assinaturas
       MARIADB_PASSWORD: ci-senha
+      # Como o servidor da produção: relógio em Brasília. Pega data gerada pelo banco fora de UTC ("há 3 horas", 1.10.6).
+      TZ: America/Sao_Paulo
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

@@ -4,7 +4,8 @@ import { cn } from '../../utils/cn'
 interface FieldProps {
   label: string
   htmlFor?: string
-  hint?: string
+  /** Texto curto à direita do rótulo; pode levar uma ação ("Voltar ao AD"). */
+  hint?: ReactNode
   error?: string
   className?: string
   children: ReactNode

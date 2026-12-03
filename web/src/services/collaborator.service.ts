@@ -7,6 +7,12 @@ import type {
 } from '../types/api'
 import { httpClient, unwrap, unwrapPage } from './api-client'
 
+/** Campo ausente = não mexe; null = volta a seguir o AD; texto = vale o digitado. */
+export interface CollaboratorOverrides {
+  name?: string | null
+  informedMobile?: string | null
+}
+
 export interface CollaboratorFilters {
   search?: string
   area?: string
@@ -35,11 +41,11 @@ export const collaboratorService = {
     unwrap<CollaboratorSignature>(
       httpClient.get(`/v1/collaborators/${encodeURIComponent(id)}`)
     ),
-  setInformedMobile: (id: string, informedMobile: string) =>
+  updateOverrides: (id: string, overrides: CollaboratorOverrides) =>
     unwrap<CollaboratorSignature>(
-      httpClient.put(
-        `/v1/collaborators/${encodeURIComponent(id)}/informed-mobile`,
-        { informedMobile }
+      httpClient.patch(
+        `/v1/collaborators/${encodeURIComponent(id)}/overrides`,
+        overrides
       )
     ),
 }

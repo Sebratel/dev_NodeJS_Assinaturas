@@ -8,7 +8,13 @@ import { SettingKeyEnum } from '../settings/types/setting-key.enum.js';
 import { CollaboratorMapper, MapperSettings } from './collaborator.mapper.js';
 import { CollaboratorOverrideEntity } from './entities/collaborator-override.entity.js';
 import { BASE_ATTRIBUTES, DIRECTORY_SOURCE, DirectorySource } from './sources/directory-source.interface.js';
-import { Collaborator, RawDirectoryEntry } from './types/collaborator.js';
+import { Collaborator, CollaboratorOverride, RawDirectoryEntry } from './types/collaborator.js';
+
+/** Edição do painel da pessoa: campo ausente = não mexe; null = volta a seguir o AD; texto = vale o digitado. */
+export interface CollaboratorOverrideChanges {
+  name?: string | null;
+  informedMobile?: string | null;
+}
 
 export interface DirectoryStatus {
   source: DirectorySource['kind'];
@@ -89,7 +95,7 @@ export class DirectoryService {
     };
   }
 
-  /** Colaboradores com as configurações atuais. Recalcula só quando diretório, configuração ou celular informado mudam. */
+  /** Colaboradores com as configurações atuais. Recalcula só quando diretório, configuração ou dado editado mudam. */
   async findAll(): Promise<Collaborator[]> {
     const cacheKey = `${this.dataVersion}:${this.settingsService.getRevision()}`;
     if (this.cache?.key === cacheKey) return this.cache.collaborators;
@@ -101,11 +107,11 @@ export class DirectoryService {
       [SettingKeyEnum.VALUE_ALIASES]: all[SettingKeyEnum.VALUE_ALIASES],
       [SettingKeyEnum.DIRECTORY_FILTERS]: all[SettingKeyEnum.DIRECTORY_FILTERS],
     };
-    const overrides = new Map((await this.overrideRepository.find()).map((o) => [o.collaboratorId, o.informedMobile]));
+    const overrides = new Map<string, CollaboratorOverride>(
+      (await this.overrideRepository.find()).map((o) => [o.collaboratorId, { name: o.name, informedMobile: o.informedMobile }]),
+    );
     const collaborators = this.entries
-      .map((raw) =>
-        CollaboratorMapper.toCollaborator(raw, settings, overrides.get(String(raw.objectGUID ?? raw.sAMAccountName ?? '')) ?? ''),
-      )
+      .map((raw) => CollaboratorMapper.toCollaborator(raw, settings, overrides.get(String(raw.objectGUID ?? raw.sAMAccountName ?? ''))))
       .filter((c): c is Collaborator => c !== null)
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
@@ -119,16 +125,46 @@ export class DirectoryService {
     return found;
   }
 
-  async setInformedMobile(id: string, informedMobile: string): Promise<Collaborator> {
-    await this.findOne(id);
-    const digits = informedMobile.replace(/\D/g, '');
+  /**
+   * Grava o que foi digitado no painel da pessoa. Valor igual ao do AD volta a seguir o AD (NULL), para que
+   * salvar sem mudar nada não congele o dado: se o AD mudar depois, o sistema acompanha.
+   */
+  async updateOverrides(id: string, changes: CollaboratorOverrideChanges): Promise<Collaborator> {
+    const collaborator = await this.findOne(id);
+    const current = await this.overrideRepository.findOneBy({ collaboratorId: id });
+    const next: CollaboratorOverride = { name: current?.name ?? null, informedMobile: current?.informedMobile ?? null };
+    if (changes.name !== undefined) next.name = DirectoryService.overrideName(changes.name, collaborator.directoryName);
+    if (changes.informedMobile !== undefined) {
+      next.informedMobile = DirectoryService.overrideMobile(changes.informedMobile, collaborator.corporateMobile);
+    }
+    await this.overrideRepository.save({ collaboratorId: id, ...next });
+    this.dataVersion++;
+    return this.findOne(id);
+  }
+
+  /** Nome digitado: espaços colapsados; vazio é recusado (a assinatura sairia sem nome). */
+  private static overrideName(value: string | null, directoryName: string): string | null {
+    if (value === null) return null;
+    const name = value.replace(/\s+/g, ' ').trim();
+    if (!name) {
+      throw new BusinessException('COLLABORATOR_NAME_REQUIRED', 'O nome não pode ficar vazio.', HttpStatus.BAD_REQUEST, [
+        { field: 'name', message: 'digite o nome ou volte ao do AD.' },
+      ]);
+    }
+    return name === directoryName ? null : name;
+  }
+
+  /** Celular digitado: DDD + 9 dígitos, formatado; vazio = apagado de propósito (se o AD tiver um). */
+  private static overrideMobile(value: string | null, directoryMobile: string): string | null {
+    if (value === null) return null;
+    const digits = value.replace(/\D/g, '');
     if (digits && digits.length !== 11) {
       throw new BusinessException('COLLABORATOR_MOBILE_INVALID', 'Celular deve ter DDD + 9 dígitos.', HttpStatus.BAD_REQUEST, [
         { field: 'informedMobile', message: 'use o formato (51) 99999-0000.' },
       ]);
     }
-    await this.overrideRepository.save({ collaboratorId: id, informedMobile: digits ? TextHelper.formatPhone(digits) : '' });
-    this.dataVersion++;
-    return this.findOne(id);
+    const mobile = digits ? TextHelper.formatPhone(digits) : '';
+    const fromDirectory = directoryMobile ? TextHelper.formatPhone(directoryMobile) : '';
+    return mobile === fromDirectory ? null : mobile;
   }
 }

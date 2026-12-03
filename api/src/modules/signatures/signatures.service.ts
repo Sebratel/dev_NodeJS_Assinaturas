@@ -18,7 +18,7 @@ import { TemplateRenderHelper } from '../signature-templates/template-render.hel
 import { CoverageReportBuilder } from './coverage-report.builder.js';
 import { ListCollaboratorsQueryDTO } from './dto/list-collaborators-query.dto.js';
 import { SimulateSignatureRuleDTO } from './dto/simulate-signature-rule.dto.js';
-import { SignatureEngineService } from './signature-engine.service.js';
+import { ShownVariablesLookup, SignatureEngineService } from './signature-engine.service.js';
 import { GMAIL_SIGNATURE_MAX_LENGTH, SignatureTemplateHelper } from './signature-template.helper.js';
 import { CoverageReport, PhraseProfileSimulation, RulePreview, RuleRef, RuleSimulation } from './types/coverage-report.types.js';
 import { SignatureEvaluation } from './types/signature-evaluation.types.js';
@@ -72,7 +72,8 @@ export class SignaturesService {
     return collaborators
       .map((c, i) => ({ c, e: evaluations[i] }))
       .filter(({ c, e }) => {
-        if (search && ![c.name, c.email, c.title, c.team, c.area].some((v) => TextHelper.normalize(v).includes(search))) return false;
+        const searchable = [c.name, c.directoryName, c.email, c.title, c.team, c.area];
+        if (search && !searchable.some((v) => TextHelper.normalize(v).includes(search))) return false;
         return (
           same(c.area, query.area) &&
           same(c.team, query.team) &&
@@ -123,13 +124,14 @@ export class SignaturesService {
 
   /** Assinatura final da pessoa: avaliação das regras + modelo escolhido + HTML. */
   async getCollaboratorSignature(id: string): Promise<CollaboratorSignature> {
-    const [collaborator, rules, phrases, profiles] = await Promise.all([
+    const [collaborator, rules, phrases, profiles, shown] = await Promise.all([
       this.directoryService.findOne(id),
       this.loadRules(),
       this.loadPhrases(),
       this.phraseProfilesService.findAllForEngine(),
+      this.loadShownVariables(),
     ]);
-    const evaluation = this.signatureEngine.evaluate(collaborator, rules, phrases, profiles);
+    const evaluation = this.signatureEngine.evaluate(collaborator, rules, phrases, profiles, shown);
     const template = await this.resolveTemplate(evaluation.decisions.template?.value ?? null);
     const html = SignatureTemplateHelper.render(evaluation.content, this.imageBaseUrl(), template.html);
     return {
@@ -225,10 +227,10 @@ export class SignaturesService {
   /** Mostra o efeito de uma regra antes de salvar: quem ela pega e como mudam os status. */
   async simulate(draft: SimulateSignatureRuleDTO): Promise<RuleSimulation> {
     SignatureRulesService.assertConsistent(draft);
-    const { collaborators, evaluations, rules, phrases, profiles } = await this.evaluateAll();
+    const { collaborators, evaluations, rules, phrases, profiles, shown } = await this.evaluateAll();
     const draftRule: SignatureRule = { id: draft.id ?? 'draft', ...SignatureRulesService.clean(draft) };
     const nextRules = [...rules.filter((r) => r.id !== draftRule.id), draftRule];
-    const nextEvaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, nextRules, phrases, profiles));
+    const nextEvaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, nextRules, phrases, profiles, shown));
     const matchedFlags = collaborators.map((c) => this.signatureEngine.matches(c, draftRule));
     const matchedPeople = collaborators.filter((_, i) => matchedFlags[i]);
 
@@ -316,15 +318,29 @@ export class SignaturesService {
     rules: SignatureRule[];
     phrases: TeamPhrases;
     profiles: PhraseProfile[];
+    shown: ShownVariablesLookup;
   }> {
-    const [collaborators, rules, phrases, profiles] = await Promise.all([
+    const [collaborators, rules, phrases, profiles, shown] = await Promise.all([
       this.directoryService.findAll(),
       this.loadRules(),
       this.loadPhrases(),
       this.phraseProfilesService.findAllForEngine(),
+      this.loadShownVariables(),
     ]);
-    const evaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, rules, phrases, profiles));
-    return { collaborators, evaluations, rules, phrases, profiles };
+    const evaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, rules, phrases, profiles, shown));
+    return { collaborators, evaluations, rules, phrases, profiles, shown };
+  }
+
+  /**
+   * Variáveis que cada modelo mostra, para o status olhar só o que aparece na assinatura.
+   * Modelo excluído ou sem escolha = o padrão; sem modelo nenhum = não se sabe (conta tudo).
+   */
+  private async loadShownVariables(): Promise<ShownVariablesLookup> {
+    const templates = await this.signatureTemplatesService.findAll();
+    const byId = new Map(templates.map((t) => [t.id, new Set(TemplateRenderHelper.variablesOf(t.html))]));
+    const fallback = templates.find((t) => t.isDefault) ?? templates[0];
+    const fallbackVariables = fallback ? (byId.get(fallback.id) ?? null) : null;
+    return (templateId) => (templateId ? byId.get(templateId) : undefined) ?? fallbackVariables;
   }
 
   private async loadRules(): Promise<SignatureRule[]> {

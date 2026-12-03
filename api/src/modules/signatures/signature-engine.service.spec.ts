@@ -30,6 +30,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     id: 'p1',
     login: 'p1',
     name: 'Fulano',
+    directoryName: 'Fulano',
     email: 'fulano@sebratel.com.br',
     title: 'Analista',
     department: '',
@@ -41,6 +42,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     corporateMobile: '',
     extension: '',
     informedMobile: '',
+    edited: { name: false, informedMobile: false },
     phone0800: '0800 655 1000',
     state: 'RS',
     office: '',
@@ -114,7 +116,22 @@ describe('SignatureEngineService', () => {
     expect(gerente.content.fieldsUsed).toContain('celular_informado');
 
     const semCelular = engine.evaluate(person({ level: CollaboratorLevelEnum.MANAGER }), rules, phrases);
-    expect(semCelular.issues.map((i) => i.code)).toContain(SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE);
+    const pendencia = semCelular.issues.find((i) => i.code === SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE);
+    expect(pendencia?.message).toBe('Sem celular no AD: digite no painel da pessoa.');
+
+    const apagado = engine.evaluate(
+      person({ level: CollaboratorLevelEnum.MANAGER, corporateMobile: '51999990000', edited: { name: false, informedMobile: true } }),
+      rules,
+      phrases,
+    );
+    expect(apagado.issues.find((i) => i.code === SignatureIssueCodeEnum.MISSING_INFORMED_MOBILE)?.message).toBe(
+      'Celular apagado no painel da pessoa.',
+    );
+  });
+
+  it('o nome editado no painel é o que sai em {{nome}}', () => {
+    const editado = person({ name: 'Ana Souza', directoryName: 'Ana Paula de Souza', edited: { name: true, informedMobile: false } });
+    expect(engine.evaluate(editado, rules, phrases).content.values.nome).toBe('Ana Souza');
   });
 
   it('qualquer variável do modelo: campo do AD, texto com campo, vazio; vence a prioridade maior, variável por variável', () => {
@@ -270,5 +287,39 @@ describe('SignatureEngineService', () => {
       expect(result.content.values.frase).toBe('Fixa.');
       expect(result.phraseOrigin).toMatchObject({ kind: 'FIXED', label: 'Frase fixa da diretoria' });
     });
+  });
+});
+
+describe('SignatureEngineService · o status olha só o que aparece no modelo', () => {
+  // Como a regra "Remove cargo do GERAL" de produção (03/12): Ramal em {{contato}}, que nenhum modelo mostra.
+  const membros = rule('Membros', 1, [field('contato', 'ramal'), empty('contato_ramal')]);
+  const modelo =
+    (...variables: string[]) =>
+    () =>
+      new Set(variables);
+
+  it('ramal vazio numa variável que o modelo não mostra não deixa pendente', () => {
+    const result = engine.evaluate(person({}), [membros], phrases, [], modelo('nome', 'contato_ramal', 'contato_celular'));
+    expect(result.status).toBe(SignatureStatusEnum.READY);
+    expect(result.issues.map((i) => i.code)).not.toContain(SignatureIssueCodeEnum.MISSING_EXTENSION);
+    expect(result.content.fieldsUsed).not.toContain('ramal');
+  });
+
+  it('ramal vazio numa variável que o modelo mostra continua pendente', () => {
+    const result = engine.evaluate(person({}), [membros], phrases, [], modelo('nome', 'contato'));
+    expect(result.status).toBe(SignatureStatusEnum.PENDING);
+    expect(result.issues.map((i) => i.code)).toContain(SignatureIssueCodeEnum.MISSING_EXTENSION);
+  });
+
+  it('sem a lista do modelo, conta todas as variáveis (como antes)', () => {
+    expect(engine.evaluate(person({}), [membros], phrases).status).toBe(SignatureStatusEnum.PENDING);
+  });
+
+  it('empate numa variável que o modelo não mostra não é conflito', () => {
+    const outra = rule('Outra', 1, [field('contato', 'email')]);
+    const escondida = engine.evaluate(person({ extension: '5319' }), [membros, outra], phrases, [], modelo('nome'));
+    expect(escondida.status).toBe(SignatureStatusEnum.READY);
+    const visivel = engine.evaluate(person({ extension: '5319' }), [membros, outra], phrases, [], modelo('nome', 'contato'));
+    expect(visivel.status).toBe(SignatureStatusEnum.CONFLICT);
   });
 });

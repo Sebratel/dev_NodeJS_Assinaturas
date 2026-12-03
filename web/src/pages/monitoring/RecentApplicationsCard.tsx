@@ -1,18 +1,15 @@
 import { Link } from 'react-router-dom'
-import { Badge, type BadgeTone } from '../../components/ui/Badge'
+import { ApplicationStatusBadge } from '../../components/signature/ApplicationStatusBadge'
+import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/States'
-import type { ApplicationStatus, SignatureApplication } from '../../types/api'
-import { formatRelative } from '../../utils/format'
-import { APPLICATION_STATUS_LABELS, TRIGGER_LABELS } from '../../utils/labels'
-
-const TONES: Record<ApplicationStatus, BadgeTone> = {
-  APPLIED: 'success',
-  UNCHANGED: 'neutral',
-  SKIPPED: 'warning',
-  FAILED: 'danger',
-  RESTORED: 'info',
-}
+import type { SignatureApplication } from '../../types/api'
+import {
+  formatDateTime,
+  formatRelative,
+  formatRequester,
+} from '../../utils/format'
+import { TRIGGER_LABELS } from '../../utils/labels'
 
 /** Últimas gravações no Gmail, manuais e automáticas. */
 export function RecentApplicationsCard({
@@ -44,11 +41,11 @@ export function RecentApplicationsCard({
             <tbody className="divide-y divide-outline-variant">
               {applications.map((a) => (
                 <tr key={a.id} className="align-top">
-                  <td
-                    className="whitespace-nowrap px-3 py-1.5 text-on-surface-variant"
-                    title={new Date(a.createdAt).toLocaleString('pt-BR')}
-                  >
-                    {formatRelative(a.createdAt)}
+                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">
+                    {formatDateTime(a.createdAt)}
+                    <div className="text-xs text-on-surface-variant">
+                      {formatRelative(a.createdAt)}
+                    </div>
                   </td>
                   <td className="px-3 py-1.5">
                     <Link
@@ -65,11 +62,17 @@ export function RecentApplicationsCard({
                     <Badge tone={a.trigger === 'MANUAL' ? 'neutral' : 'info'}>
                       {TRIGGER_LABELS[a.trigger ?? 'MANUAL']}
                     </Badge>
+                    {a.requestedBy && a.requestedBy !== 'AUTO' && (
+                      <div
+                        className="mt-0.5 text-xs text-on-surface-variant"
+                        title={a.requestedBy}
+                      >
+                        por {formatRequester(a.requestedBy)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-1.5">
-                    <Badge tone={TONES[a.status]}>
-                      {APPLICATION_STATUS_LABELS[a.status]}
-                    </Badge>
+                    <ApplicationStatusBadge status={a.status} />
                     {a.reason && (
                       <div className="mt-0.5 max-w-80 text-xs text-on-surface-variant">
                         {a.reason}

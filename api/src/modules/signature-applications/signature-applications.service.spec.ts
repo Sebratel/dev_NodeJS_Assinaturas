@@ -104,3 +104,39 @@ describe('SignatureApplicationsService · gravação de uma pessoa', () => {
     expect(batch.counts.FAILED).toBe(1);
   });
 });
+
+describe('SignatureApplicationsService · última gravação por pessoa', () => {
+  it('devolve só a mais recente de cada pessoa pedida, qualquer resultado', async () => {
+    const asked: unknown[] = [];
+    const repository = {
+      // O banco devolve da mais recente para a mais antiga (order createdAt DESC).
+      find: async (options: unknown) => {
+        asked.push(options);
+        return [
+          { collaboratorId: 'ana', status: 'FAILED', requestedBy: 'AUTO', createdAt: new Date('2026-12-03T15:00:00Z') },
+          {
+            collaboratorId: 'bia',
+            status: 'APPLIED',
+            requestedBy: 'misael.cruz@sebratel.com.br',
+            createdAt: new Date('2026-12-03T14:00:00Z'),
+          },
+          {
+            collaboratorId: 'ana',
+            status: 'APPLIED',
+            requestedBy: 'misael.cruz@sebratel.com.br',
+            createdAt: new Date('2026-12-02T10:00:00Z'),
+          },
+        ];
+      },
+    };
+    const service = new SignatureApplicationsService(repository as never, {} as never, {} as never, {} as never);
+    const latest = await service.findLatest(['ana', 'bia', 'caio']);
+    expect(latest.map((r) => [r.collaboratorId, r.status])).toEqual([
+      ['ana', 'FAILED'],
+      ['bia', 'APPLIED'],
+    ]);
+    expect(asked[0]).toMatchObject({ order: { createdAt: 'DESC' } });
+    expect(await service.findLatest([])).toEqual([]);
+    expect(asked).toHaveLength(1);
+  });
+});

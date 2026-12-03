@@ -19,6 +19,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     id: 'p1',
     login: 'p1',
     name: 'Fulano',
+    directoryName: 'Fulano',
     email: 'fulano@sebratel.com.br',
     title: 'Analista',
     department: '',
@@ -30,6 +31,7 @@ function person(overrides: Partial<Collaborator>): Collaborator {
     corporateMobile: '',
     extension: '',
     informedMobile: '',
+    edited: { name: false, informedMobile: false },
     phone0800: '0800 655 1000',
     state: 'RS',
     office: '',
@@ -52,10 +54,10 @@ const PESSOAS = [
   person({ id: 'c', name: 'Carla B2B', company: 'Sebratel Empresas', team: 'Vendas Externo', corporateMobile: '47999990001' }),
 ];
 
-function service(): SignaturesService {
+function service(people: Collaborator[] = PESSOAS): SignaturesService {
   const rules = DEFAULT_SIGNATURE_RULES.map((r, i) => ({ ...r, id: `r${i}` }));
   return new SignaturesService(
-    { findAll: async () => PESSOAS } as unknown as DirectoryService,
+    { findAll: async () => people } as unknown as DirectoryService,
     { findAll: async () => rules } as unknown as SignatureRulesService,
     { findOne: async () => ({ defaultPhrase: '', byTeam: [] }) } as unknown as SettingsService,
     new SignatureEngineService(),
@@ -160,5 +162,15 @@ describe('SignaturesService.simulate · escolha que outra regra derruba', () => 
     const { losses, preview } = await service().simulate(geral({ active: false, previewCollaboratorId: 'b' }));
     expect(losses).toEqual([]);
     expect(preview?.lostHere).toEqual([]);
+  });
+});
+
+describe('SignaturesService · status pelo modelo de verdade', () => {
+  it('ramal vazio que a regra põe em variável fora do modelo não deixa pendente', async () => {
+    // "Atendimento: ramal" põe o Ramal em {{contato}} e {{contato_ramal}}; o modelo Padrão do teste não mostra nenhuma.
+    const sara = person({ id: 's', name: 'Sara Suporte', team: 'Suporte Técnico' });
+    const { before } = await service([sara]).simulate(rascunho());
+    expect(before.READY).toBe(1);
+    expect(before.PENDING).toBe(0);
   });
 });

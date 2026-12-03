@@ -54,7 +54,14 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
   - **Não muda:** a regra não mexe; vale a de prioridade menor ou o padrão;
   - **Vazio (em branco):** a variável fica vazia, e some junto o bloco `{{#variavel}}…{{/variavel}}` do modelo;
   - **Texto fixo:** por exemplo `0800 365 8000`. Pode citar campos (`Ramal {{ramal}}`); se um campo citado estiver vazio, a variável fica vazia;
-  - **Um campo:** nome, e-mail, cargo, área, time, departamento, empresa, segmento, estado, escritório, celular corporativo, ramal, 0800 do AD, celular informado pela pessoa ou a frase da tela Frases (`api/src/modules/signature-templates/signature-fields.ts`).
+  - **Um campo:** nome, e-mail, cargo, área, time, departamento, empresa, segmento, estado, escritório, celular corporativo, ramal, 0800 do AD, celular informado ou a frase da tela Frases (`api/src/modules/signature-templates/signature-fields.ts`).
+- **Nome e celular editáveis no painel da pessoa** (1.11.0), no quadro **Dados da assinatura**:
+  - **Nome**, para todos: começa com o nome de exibição do AD; o editado vale na assinatura, na lista e na busca (a busca também acha pelo nome do AD);
+  - **Celular**, só quando a regra da pessoa usa o campo *Celular informado*: começa com o celular do AD (`mobile`), formatado; sem celular no AD, fica em branco;
+  - a dica ao lado do rótulo diz de onde vem o valor ("Do AD" ou "No AD: …"); **Voltar ao AD** desfaz a edição num clique;
+  - salvar um valor igual ao do AD não congela nada: o campo continua seguindo o AD;
+  - celular apagado de propósito fica em branco mesmo que o AD tenha um (e a pessoa fica Pendente); nome vazio é recusado;
+  - no banco, `collaborator_overrides` guarda só o digitado: `NULL` = segue o AD.
 - **Prefixo e sufixo** (opcionais, em campo e em texto fixo): por exemplo `Time:` antes do valor (vira "Time: Suporte") ou `· Sebratel` depois. Em branco, sai só o valor, que é o caso do nome. Se o valor estiver vazio na pessoa, prefixo e sufixo também não aparecem. O espaço é automático, exceto depois de `(` e antes de `)`, `,`, `.` e pontuação parecida.
 - **Editor de regra:** ocupa a tela, em duas colunas. À esquerda, as variáveis, na ordem em que aparecem no modelo, numeradas, com o valor que sai para a pessoa da prévia. À direita, a assinatura com cada variável contornada no lugar:
   - **Prévia:** a assinatura de uma pessoa;
@@ -65,7 +72,7 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
 - Em cada variável, e no modelo, vence a regra de **prioridade maior**. Uma regra só mexe no que define.
 - Quando outra regra passa por cima de uma escolha (prioridade maior ou empate, com valor diferente), o editor avisa na própria linha: quantas pessoas, qual regra vence e com que prioridade. O botão **Prioridade N** sobe esta regra para logo acima da que vence. Isso vale para tudo o que a regra define, então confira o Efeito antes de salvar.
 - Se duas regras com a **mesma prioridade** decidirem diferente a mesma variável, o status fica **Conflito em `{{variavel}}`** e a tela aponta quais são as regras.
-- **Pendência:** celular corporativo, celular informado, ramal e 0800 escolhidos por regra (direto ou dentro de um texto) e vazios no AD deixam a pessoa **Pendente**.
+- **Pendência:** celular corporativo, celular informado, ramal e 0800 escolhidos por regra (direto ou dentro de um texto) e vazios no AD deixam a pessoa **Pendente**. Isso só vale se a variável **aparece no modelo da pessoa**. Campo vazio numa variável que o modelo não mostra não pendura ninguém (ex.: Ramal em `{{contato}}`, que os modelos atuais não usam). Empate de regras numa variável fora do modelo também não vira Conflito.
 - **Regras gravadas antes da 1.8.0** (0800, Contato, "Antes do cargo", Frase) são convertidas em variáveis na leitura, com o mesmo resultado. O banco só muda quando a regra é salva de novo; não há migration.
 - O status de cada pessoa pode ser:
   - **Pronta:** tudo preenchido;
@@ -113,14 +120,14 @@ Contrato entre a tela e a API (padrão `padrao-login-sso`):
 - **403** (`AUTH_FORBIDDEN`): logado, mas sem acesso (conta fora do domínio ou e-mail não verificado). A tela mostra a mensagem, sem pedir login de novo.
 - **403** (`ROLE_FORBIDDEN`): tem acesso, mas o perfil não alcança a ação. A tela mostra a mensagem e segue normal.
 - **503** (`AUTH_UNAVAILABLE`): a API não conseguiu os certificados do Google. É oscilação: não desloga.
-- O histórico de gravações guarda quem pediu em `requested_by`: o e-mail da pessoa, ou `AUTO` na gravação automática.
+- O histórico de gravações guarda quem pediu em `requested_by`: o e-mail da pessoa, ou `AUTO` na gravação automática. A tela mostra data e hora, há quanto tempo e quem gravou (no histórico da pessoa, no Monitoramento e na coluna **Status** da lista de colaboradores, que traz a última gravação de cada um por `GET /api/v1/signature-applications/latest?collaboratorIds=a,b`).
 
 ### Perfis de acesso (1.2.0)
 
 | Perfil | Pode |
 |---|---|
 | Visualizador | **Toda conta @sebratel.com.br, sem cadastro.** Ver tudo, simular regras e pré-visualizar modelos. Sincronizar o AD (↻). |
-| Editor | + regras, modelos, frases por time e perfis de frase, de-para de times, níveis do cargo, celular informado. |
+| Editor | + regras, modelos, frases por time e perfis de frase, de-para de times, níveis do cargo, nome e celular da pessoa. |
 | Master | + gravar no Gmail (aplicar, desfazer), automação, origem dos campos do AD, filtros do diretório, teste da delegação e a tela **Usuários**. |
 
 - A API confere o perfil em cada rota (`@RequireRole`; sem ele, basta estar logado). A tela só esconde o que daria 403.
@@ -181,6 +188,8 @@ docker-compose.portainer.yml, .github/workflows/ci.yml
 API REST em `/api/v1/*` com o envelope `{ success, data, meta }`. O health check fica em `/api/health` (sem login, sem envelope).
 
 **Banco:** migration nova = arquivo `api/src/migrations/{timestamp}-Nome.ts` + uma linha em `MIGRATIONS` (`api/src/config/database.config.ts`). Nunca edite uma migration que já rodou. Exceções registradas ao padrão de chave `id`: `settings` (chave `setting_key`) e `collaborator_overrides` (chave = id do colaborador no AD).
+
+**Datas (1.10.6):** tudo em UTC no banco. `created_at`, `updated_at` e `deleted_at` quem preenche é o MariaDB (`CURRENT_TIMESTAMP`), no fuso da sessão; o servidor está em Brasília. Por isso o driver (`api/src/config/mariadb-utc.driver.ts`) põe cada conexão em `time_zone = '+00:00'` antes de qualquer consulta. Até a 1.10.5 isso faltava e tudo aparecia 3 h atrasado ("há 3 horas"); a migration `DatesToUtc` acertou as datas antigas medindo o fuso do servidor ao rodar (com o banco já em UTC, não muda nada). O CI sobe o MariaDB em Brasília e confere que um usuário criado agora volta com a hora de agora.
 
 ## Deploy no Portainer
 
