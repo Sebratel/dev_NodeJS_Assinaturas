@@ -49,6 +49,16 @@ describe('AutoApplyPlanner', () => {
     expect(AutoApplyPlanner.plan([pendente], new Map(), { ...on, includePending: true }, now).newcomers).toEqual(['p']);
   });
 
+  it('bloqueado (nome acima de 65 caracteres) nunca entra, nem com "incluir pendentes"', () => {
+    const novo = { ...person('n', '2026-11-23T13:00:00Z', SignatureStatusEnum.PENDING), blocked: true };
+    const antigo = { ...person('m', '2020-01-01T00:00:00Z', SignatureStatusEnum.PENDING), blocked: true };
+    const index = new Map([
+      ['m', entry({ received: true, lastWrite: { status: ApplicationStatusEnum.APPLIED, renderedSignature: '<b>velha</b>', at: now } })],
+    ]);
+    const plan = AutoApplyPlanner.plan([novo, antigo], index, { ...on, includePending: true }, now);
+    expect(plan).toMatchObject({ newcomers: [], changes: [], waitingData: [{ id: 'n' }] });
+  });
+
   it('falhou há menos de 1 hora (ex.: conta Google ainda não existe): tenta depois', () => {
     const index = new Map([['n', entry({ lastFailureAt: new Date('2026-11-23T14:30:00Z') })]]);
     const plan = AutoApplyPlanner.plan([person('n', '2026-11-23T13:00:00Z')], index, on, now);

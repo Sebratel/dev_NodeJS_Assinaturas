@@ -60,6 +60,10 @@ describe('DirectoryService.updateOverrides', () => {
     await service.sync({ notifyListeners: false });
   });
 
+  it('aceita nome com exatamente 65 caracteres', async () => {
+    expect((await service.updateOverrides('g-ana', { name: 'B'.repeat(65) })).name).toHaveLength(65);
+  });
+
   it('nome editado vale no sistema; o do AD continua visível', async () => {
     const ana = await service.updateOverrides('g-ana', { name: '  Ana   Souza ' });
 
@@ -100,8 +104,12 @@ describe('DirectoryService.updateOverrides', () => {
     expect(rows.get('g-ana')).toMatchObject({ name: 'Ana Souza', informedMobile: '(51) 98888-7777' });
   });
 
-  it('recusa nome vazio e celular sem DDD + 9 dígitos, sem gravar nada', async () => {
+  it('recusa nome vazio, nome acima de 65 caracteres e celular sem DDD + 9 dígitos, sem gravar nada', async () => {
     await expect(service.updateOverrides('g-ana', { name: '   ' })).rejects.toMatchObject({ code: 'COLLABORATOR_NAME_REQUIRED' });
+    await expect(service.updateOverrides('g-ana', { name: 'A'.repeat(66) })).rejects.toMatchObject({
+      code: 'COLLABORATOR_NAME_TOO_LONG',
+      details: [{ field: 'name', message: 'até 65 caracteres.' }],
+    });
     await expect(service.updateOverrides('g-ana', { informedMobile: '9999-0000' })).rejects.toMatchObject({
       code: 'COLLABORATOR_MOBILE_INVALID',
     });

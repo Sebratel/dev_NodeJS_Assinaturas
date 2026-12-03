@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { BusinessException } from '../../common/exceptions/business.exception.js';
 import { DirectoryService } from '../directory/directory.service.js';
+import { isNameTooLong } from '../directory/types/collaborator.js';
 import { GoogleCredentialsService } from '../google-integration/google-credentials.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { SettingKeyEnum } from '../settings/types/setting-key.enum.js';
@@ -122,6 +123,7 @@ export class AutoApplyService implements OnModuleInit {
         createdAt: r.collaborator.createdAt,
         status: r.status,
         html: r.html,
+        blocked: isNameTooLong(r.collaborator.name),
       }));
       const plan = AutoApplyPlanner.plan(people, index, settings, new Date());
       this.waitingData = plan.waitingData;

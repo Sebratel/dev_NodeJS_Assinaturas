@@ -32,6 +32,7 @@ export type IssueCode =
   | 'MISSING_EXTENSION'
   | 'MISSING_PHONE_0800'
   | 'INVALID_PHONE_0800'
+  | 'NAME_TOO_LONG'
   | 'ONLY_GENERAL_RULES'
   | 'DEFAULT_PHRASE'
 export type IssueSeverity = 'ERROR' | 'WARNING' | 'INFO'

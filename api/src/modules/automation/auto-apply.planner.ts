@@ -9,6 +9,8 @@ export interface PlannerPerson {
   createdAt: string | null;
   status: SignatureStatusEnum;
   html: string;
+  /** Nunca recebe gravação, nem com "incluir pendentes" (ex.: nome acima de 65 caracteres). */
+  blocked?: boolean;
 }
 
 export interface AutoApplyPlan {
@@ -30,8 +32,9 @@ export class AutoApplyPlanner {
     const plan: AutoApplyPlan = { newcomers: [], changes: [], waitingData: [], retryLater: 0 };
     if (!settings.enabled) return plan;
     const cutoff = settings.enabledAt ? new Date(settings.enabledAt).getTime() : Number.POSITIVE_INFINITY;
-    const allowed = (s: SignatureStatusEnum) =>
-      s === SignatureStatusEnum.READY || (s === SignatureStatusEnum.PENDING && settings.includePending);
+    const allowed = (person: PlannerPerson) =>
+      !person.blocked &&
+      (person.status === SignatureStatusEnum.READY || (person.status === SignatureStatusEnum.PENDING && settings.includePending));
 
     for (const person of people) {
       const entry = index.get(person.id);
@@ -40,7 +43,7 @@ export class AutoApplyPlanner {
 
       const isNewcomer = settings.newCollaborators && created >= cutoff && !entry?.received;
       if (isNewcomer) {
-        if (!allowed(person.status)) plan.waitingData.push({ id: person.id, name: person.name, status: person.status });
+        if (!allowed(person)) plan.waitingData.push({ id: person.id, name: person.name, status: person.status });
         else if (failedRecently) plan.retryLater++;
         else plan.newcomers.push(person.id);
         continue;
@@ -50,7 +53,7 @@ export class AutoApplyPlanner {
       const lastWrite = entry?.lastWrite;
       const changed =
         settings.changes && lastWrite?.status === ApplicationStatusEnum.APPLIED && lastWrite.renderedSignature !== person.html;
-      if (changed && allowed(person.status)) {
+      if (changed && allowed(person)) {
         if (failedRecently) plan.retryLater++;
         else plan.changes.push(person.id);
       }
