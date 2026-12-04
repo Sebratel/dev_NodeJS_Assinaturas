@@ -129,6 +129,16 @@ describe('SignatureEngineService', () => {
     );
   });
 
+  it('nome acima de 65 caracteres (do AD ou editado) deixa a pessoa Pendente, com o motivo', () => {
+    const longo = engine.evaluate(person({ team: 'Suporte Técnico', extension: '4021', name: 'N'.repeat(66) }), rules, phrases);
+    expect(longo.status).toBe(SignatureStatusEnum.PENDING);
+    expect(longo.issues.find((i) => i.code === SignatureIssueCodeEnum.NAME_TOO_LONG)?.message).toBe(
+      'Nome com 66 caracteres: o limite é 65. Encurte no painel da pessoa.',
+    );
+    const limite = engine.evaluate(person({ name: 'N'.repeat(65) }), rules, phrases);
+    expect(limite.issues.map((i) => i.code)).not.toContain(SignatureIssueCodeEnum.NAME_TOO_LONG);
+  });
+
   it('o nome editado no painel é o que sai em {{nome}}', () => {
     const editado = person({ name: 'Ana Souza', directoryName: 'Ana Paula de Souza', edited: { name: true, informedMobile: false } });
     expect(engine.evaluate(editado, rules, phrases).content.values.nome).toBe('Ana Souza');

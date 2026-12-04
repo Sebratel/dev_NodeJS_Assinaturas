@@ -33,6 +33,13 @@ export interface Collaborator {
   changedAt: string | null;
 }
 
+/** Limite do nome na assinatura. Acima disso a pessoa fica Pendente e nunca é gravada no Gmail. */
+export const COLLABORATOR_NAME_MAX_LENGTH = 65;
+
+export function isNameTooLong(name: string): boolean {
+  return name.length > COLLABORATOR_NAME_MAX_LENGTH;
+}
+
 export interface CollaboratorEdits {
   name: boolean;
   informedMobile: boolean;

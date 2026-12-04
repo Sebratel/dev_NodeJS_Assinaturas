@@ -10,7 +10,15 @@ const OLD = '<p>assinatura manual com imagem colada</p>';
 const NEW = '<p>assinatura nova</p>';
 
 /** Banco e Gmail de mentira que anotam, em ordem, o que aconteceu. */
-function setup(options: { saveFails?: (row: Partial<SignatureApplicationEntity>) => string | null; gmailFails?: boolean } = {}) {
+function setup(
+  options: {
+    saveFails?: (row: Partial<SignatureApplicationEntity>) => string | null;
+    gmailFails?: boolean;
+    name?: string;
+    status?: string;
+    includePending?: boolean;
+  } = {},
+) {
   const log: string[] = [];
   const rows = new Map<string, Partial<SignatureApplicationEntity>>();
   let next = 1;
@@ -39,8 +47,8 @@ function setup(options: { saveFails?: (row: Partial<SignatureApplicationEntity>)
   };
   const signatures = {
     getCollaboratorSignature: async () => ({
-      collaborator: { email: 'ana@sebratel.com.br', name: 'Ana' },
-      evaluation: { status: 'READY' },
+      collaborator: { email: 'ana@sebratel.com.br', name: options.name ?? 'Ana' },
+      evaluation: { status: options.status ?? 'READY' },
       template: { id: 't1' },
       html: NEW,
       htmlLength: NEW.length,
@@ -57,7 +65,7 @@ function setup(options: { saveFails?: (row: Partial<SignatureApplicationEntity>)
     total: 1,
     processed: 0,
     counts: Object.fromEntries(Object.values(ApplicationStatusEnum).map((s) => [s, 0])) as ApplicationBatch['counts'],
-    includePending: false,
+    includePending: options.includePending ?? false,
     trigger: 'MANUAL',
     requestedBy: 'master@sebratel.com.br',
     finished: false,
@@ -102,6 +110,25 @@ describe('SignatureApplicationsService · gravação de uma pessoa', () => {
     expect([...rows.values()]).toHaveLength(1);
     expect(rows.get('r1')).toMatchObject({ status: 'FAILED', reason: 'Google recusou', previousSignature: OLD });
     expect(batch.counts.FAILED).toBe(1);
+  });
+});
+
+describe('SignatureApplicationsService · nome acima de 65 caracteres', () => {
+  it('não grava no Gmail, mesmo com "incluir pendentes", e diz o motivo', async () => {
+    const nome = 'Maria Aparecida dos Santos Albuquerque de Oliveira Cavalcanti Ferreira';
+    const { log, batch, applyOne } = setup({ name: nome, status: 'PENDING', includePending: true });
+    await applyOne();
+    expect(log).not.toContain('gmail gravado');
+    expect(batch.items[0]).toMatchObject({
+      status: 'SKIPPED',
+      reason: `Nome com ${nome.length} caracteres (limite 65): encurte no painel da pessoa.`,
+    });
+  });
+
+  it('com exatamente 65, grava normalmente', async () => {
+    const { log, applyOne } = setup({ name: 'A'.repeat(65) });
+    await applyOne();
+    expect(log).toContain('gmail gravado');
   });
 });
 

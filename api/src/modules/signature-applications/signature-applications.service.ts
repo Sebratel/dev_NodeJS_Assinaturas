@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { In, Repository } from 'typeorm';
 import { BusinessException } from '../../common/exceptions/business.exception.js';
+import { COLLABORATOR_NAME_MAX_LENGTH, isNameTooLong } from '../directory/types/collaborator.js';
 import { GmailSignatureClient } from '../google-integration/gmail-signature.client.js';
 import { GoogleCredentialsService } from '../google-integration/google-credentials.service.js';
 import { GMAIL_SIGNATURE_MAX_LENGTH } from '../signatures/signature-template.helper.js';
@@ -247,6 +248,15 @@ export class SignatureApplicationsService {
         templateId: signature.template.id,
       });
 
+      // Antes do status: vale mesmo com "incluir pendentes".
+      if (isNameTooLong(collaborator.name)) {
+        return await this.record(
+          batch,
+          base,
+          ApplicationStatusEnum.SKIPPED,
+          `Nome com ${collaborator.name.length} caracteres (limite ${COLLABORATOR_NAME_MAX_LENGTH}): encurte no painel da pessoa.`,
+        );
+      }
       const allowed =
         evaluation.status === SignatureStatusEnum.READY || (evaluation.status === SignatureStatusEnum.PENDING && batch.includePending);
       if (!allowed) return await this.record(batch, base, ApplicationStatusEnum.SKIPPED, `Assinatura ${STATUS_TEXT[evaluation.status]}.`);

@@ -11,7 +11,11 @@ import {
 } from '../../services/collaborator.service'
 import { derivedQueryRoots, queryKeys } from '../../services/query-keys'
 import type { Collaborator } from '../../types/api'
+import { cn } from '../../utils/cn'
 import { formatPhone } from '../../utils/format'
+
+/** Igual ao COLLABORATOR_NAME_MAX_LENGTH da API: acima disso a pessoa fica Pendente e não é gravada no Gmail. */
+const NAME_MAX_LENGTH = 65
 
 /**
  * Nome (de todos) e celular informado (quando a regra usa {{celular_informado}}), editáveis por cima do AD.
@@ -44,6 +48,7 @@ export function SignatureDataForm({
   if (showMobile && mobile !== person.informedMobile)
     changes.informedMobile = mobile
   const dirty = Object.keys(changes).length > 0
+  const nameTooLong = name.trim().length > NAME_MAX_LENGTH
 
   const apiError = save.error instanceof ApiError ? save.error : null
   const errorOf = (field: keyof CollaboratorOverrides) =>
@@ -89,6 +94,29 @@ export function SignatureDataForm({
     'Sem celular no AD'
   )
 
+  /** De onde vem o valor, abaixo do campo: quebra linha em vez de alargar a coluna. */
+  const source = (content: ReactNode, aside?: ReactNode) => (
+    <div className="flex items-start justify-between gap-2 text-[11px] leading-4 text-on-surface-variant">
+      <p className="min-w-0 break-words">{content}</p>
+      {aside}
+    </div>
+  )
+  const nameCounter = (
+    <span
+      className={cn(
+        'shrink-0 tabular-nums',
+        nameTooLong && 'font-semibold text-rose-700 dark:text-rose-300'
+      )}
+      title={
+        nameTooLong
+          ? `Acima de ${NAME_MAX_LENGTH} caracteres a assinatura não é gravada no Gmail`
+          : undefined
+      }
+    >
+      {name.trim().length}/{NAME_MAX_LENGTH}
+    </span>
+  )
+
   return (
     <form
       className="grid gap-3 rounded-2xl border border-outline-variant bg-surface-container-lowest p-3"
@@ -109,27 +137,26 @@ export function SignatureDataForm({
         <Field
           label="Nome"
           htmlFor="signature-name"
-          hint={nameHint}
           error={errorOf('name')}
-          className="min-w-56 flex-[2]"
+          className="min-w-0 grow-[2] basis-64"
         >
           <Input
             id="signature-name"
             autoComplete="off"
-            maxLength={150}
+            maxLength={NAME_MAX_LENGTH}
             value={name}
             readOnly={!canEdit}
-            aria-invalid={Boolean(errorOf('name'))}
+            aria-invalid={Boolean(errorOf('name')) || nameTooLong}
             onChange={(e) => setName(e.target.value)}
           />
+          {source(nameHint, nameCounter)}
         </Field>
         {showMobile && (
           <Field
             label="Celular"
             htmlFor="signature-mobile"
-            hint={mobileHint}
             error={errorOf('informedMobile')}
-            className="min-w-44 flex-1"
+            className="min-w-0 grow basis-48"
           >
             <Input
               id="signature-mobile"
@@ -142,6 +169,7 @@ export function SignatureDataForm({
               aria-invalid={Boolean(errorOf('informedMobile'))}
               onChange={(e) => setMobile(e.target.value)}
             />
+            {source(mobileHint)}
           </Field>
         )}
       </div>
@@ -170,7 +198,7 @@ export function SignatureDataForm({
             type="submit"
             size="sm"
             variant="primary"
-            disabled={!dirty}
+            disabled={!dirty || nameTooLong}
             loading={save.isPending}
           >
             Salvar

@@ -61,6 +61,7 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
   - a dica ao lado do rótulo diz de onde vem o valor ("Do AD" ou "No AD: …"); **Voltar ao AD** desfaz a edição num clique;
   - salvar um valor igual ao do AD não congela nada: o campo continua seguindo o AD;
   - celular apagado de propósito fica em branco mesmo que o AD tenha um (e a pessoa fica Pendente); nome vazio é recusado;
+  - **nome com no máximo 65 caracteres** (1.12.0): o campo para em 65 e mostra o contador. Nome acima disso, mesmo vindo do AD, deixa a pessoa **Pendente** ("Nome passa de 65 caracteres") e **nunca é gravado no Gmail**, nem com "incluir pendentes" nem pela gravação automática; o lote registra "Ignorada" com o motivo. Em 03/12/2026 ninguém do AD passava de 65;
   - no banco, `collaborator_overrides` guarda só o digitado: `NULL` = segue o AD.
 - **Prefixo e sufixo** (opcionais, em campo e em texto fixo): por exemplo `Time:` antes do valor (vira "Time: Suporte") ou `· Sebratel` depois. Em branco, sai só o valor, que é o caso do nome. Se o valor estiver vazio na pessoa, prefixo e sufixo também não aparecem. O espaço é automático, exceto depois de `(` e antes de `)`, `,`, `.` e pontuação parecida.
 - **Editor de regra:** ocupa a tela, em duas colunas. À esquerda, as variáveis, na ordem em que aparecem no modelo, numeradas, com o valor que sai para a pessoa da prévia. À direita, a assinatura com cada variável contornada no lugar:

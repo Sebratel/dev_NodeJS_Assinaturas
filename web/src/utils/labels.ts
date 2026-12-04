@@ -117,10 +117,11 @@ export const ISSUE_LABELS: Record<IssueCode, string> = {
   NO_RULE: 'Nenhuma regra vale',
   RULE_CONFLICT: 'Regras em conflito',
   MISSING_CORPORATE_MOBILE: 'Sem celular corporativo no AD',
-  MISSING_INFORMED_MOBILE: 'Aguardando celular da pessoa',
+  MISSING_INFORMED_MOBILE: 'Sem celular informado',
   MISSING_EXTENSION: 'Sem ramal no AD',
   MISSING_PHONE_0800: 'Sem 0800',
   INVALID_PHONE_0800: '0800 errado no AD',
+  NAME_TOO_LONG: 'Nome passa de 65 caracteres',
   ONLY_GENERAL_RULES: 'Só a regra geral vale',
   DEFAULT_PHRASE: 'Usa a frase padrão',
 }

@@ -8,7 +8,13 @@ import { SettingKeyEnum } from '../settings/types/setting-key.enum.js';
 import { CollaboratorMapper, MapperSettings } from './collaborator.mapper.js';
 import { CollaboratorOverrideEntity } from './entities/collaborator-override.entity.js';
 import { BASE_ATTRIBUTES, DIRECTORY_SOURCE, DirectorySource } from './sources/directory-source.interface.js';
-import { Collaborator, CollaboratorOverride, RawDirectoryEntry } from './types/collaborator.js';
+import {
+  COLLABORATOR_NAME_MAX_LENGTH,
+  Collaborator,
+  CollaboratorOverride,
+  isNameTooLong,
+  RawDirectoryEntry,
+} from './types/collaborator.js';
 
 /** Edição do painel da pessoa: campo ausente = não mexe; null = volta a seguir o AD; texto = vale o digitado. */
 export interface CollaboratorOverrideChanges {
@@ -142,7 +148,7 @@ export class DirectoryService {
     return this.findOne(id);
   }
 
-  /** Nome digitado: espaços colapsados; vazio é recusado (a assinatura sairia sem nome). */
+  /** Nome digitado: espaços colapsados; vazio ou acima de 65 caracteres é recusado. */
   private static overrideName(value: string | null, directoryName: string): string | null {
     if (value === null) return null;
     const name = value.replace(/\s+/g, ' ').trim();
@@ -150,6 +156,14 @@ export class DirectoryService {
       throw new BusinessException('COLLABORATOR_NAME_REQUIRED', 'O nome não pode ficar vazio.', HttpStatus.BAD_REQUEST, [
         { field: 'name', message: 'digite o nome ou volte ao do AD.' },
       ]);
+    }
+    if (isNameTooLong(name)) {
+      throw new BusinessException(
+        'COLLABORATOR_NAME_TOO_LONG',
+        `O nome pode ter no máximo ${COLLABORATOR_NAME_MAX_LENGTH} caracteres (tem ${name.length}).`,
+        HttpStatus.BAD_REQUEST,
+        [{ field: 'name', message: `até ${COLLABORATOR_NAME_MAX_LENGTH} caracteres.` }],
+      );
     }
     return name === directoryName ? null : name;
   }

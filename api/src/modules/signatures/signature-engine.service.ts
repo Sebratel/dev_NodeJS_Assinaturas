@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TextHelper } from '../../common/helpers/text.helper.js';
-import { Collaborator } from '../directory/types/collaborator.js';
+import { COLLABORATOR_NAME_MAX_LENGTH, Collaborator, isNameTooLong } from '../directory/types/collaborator.js';
 import { PhraseProfile } from '../phrase-profiles/types/phrase-profile.types.js';
 import { TeamPhrases } from '../settings/types/settings-values.js';
 import { RuleOperatorEnum } from '../signature-rules/types/rule-operator.enum.js';
@@ -274,6 +274,13 @@ export class SignatureEngineService {
       if (issue && !missing.has(issue.code)) missing.set(issue.code, { ...issue, severity: 'ERROR' });
     }
     issues.push(...missing.values());
+    if (isNameTooLong(collaborator.name)) {
+      issues.push({
+        code: SignatureIssueCodeEnum.NAME_TOO_LONG,
+        severity: 'ERROR',
+        message: `Nome com ${collaborator.name.length} caracteres: o limite é ${COLLABORATOR_NAME_MAX_LENGTH}. Encurte no painel da pessoa.`,
+      });
+    }
     if (matched.every((r) => r.conditions.length === 0)) {
       issues.push({
         code: SignatureIssueCodeEnum.ONLY_GENERAL_RULES,

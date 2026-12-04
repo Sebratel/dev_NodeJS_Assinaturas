@@ -6,6 +6,8 @@ export enum SignatureIssueCodeEnum {
   MISSING_EXTENSION = 'MISSING_EXTENSION',
   MISSING_PHONE_0800 = 'MISSING_PHONE_0800',
   INVALID_PHONE_0800 = 'INVALID_PHONE_0800',
+  /** Nome acima de 65 caracteres: Pendente, e a gravação no Gmail recusa mesmo com "incluir pendentes". */
+  NAME_TOO_LONG = 'NAME_TOO_LONG',
   ONLY_GENERAL_RULES = 'ONLY_GENERAL_RULES',
   DEFAULT_PHRASE = 'DEFAULT_PHRASE',
 }
