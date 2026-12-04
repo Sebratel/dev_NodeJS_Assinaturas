@@ -7,6 +7,7 @@ import { RuleOperatorEnum } from '../signature-rules/types/rule-operator.enum.js
 import { RuleCondition, RuleVariable, SignatureRule } from '../signature-rules/types/signature-rule.types.js';
 import { VariableSourceEnum } from '../signature-rules/types/variable-source.enum.js';
 import { SignatureFieldsHelper } from '../signature-templates/signature-fields.js';
+import { GMAIL_SIGNATURE_MAX_LENGTH } from './signature-template.helper.js';
 import { SignatureIssueCodeEnum } from './types/signature-issue-code.enum.js';
 import { SignatureStatusEnum } from './types/signature-status.enum.js';
 import {
@@ -130,6 +131,21 @@ export class SignatureEngineService {
         ? [{ slot, decision }]
         : [];
     });
+  }
+
+  /**
+   * Depois de montar a assinatura: acima do limite do Gmail vira pendência (Pronta passa a Pendente).
+   * O motor não vê o HTML; quem monta (SignaturesService) chama esta função com o tamanho final.
+   */
+  static withGmailLimit(evaluation: SignatureEvaluation, htmlLength: number, templateName: string): SignatureEvaluation {
+    if (htmlLength <= GMAIL_SIGNATURE_MAX_LENGTH) return evaluation;
+    const issue: SignatureIssue = {
+      code: SignatureIssueCodeEnum.GMAIL_LIMIT_EXCEEDED,
+      severity: 'ERROR',
+      message: `Passa do limite do Gmail: ${htmlLength.toLocaleString('pt-BR')} de ${GMAIL_SIGNATURE_MAX_LENGTH.toLocaleString('pt-BR')} caracteres. Enxugue o modelo "${templateName}".`,
+    };
+    const status = evaluation.status === SignatureStatusEnum.READY ? SignatureStatusEnum.PENDING : evaluation.status;
+    return { ...evaluation, status, issues: [...evaluation.issues, issue] };
   }
 
   /** Partes que a regra venceu: 'template' e/ou `var:<variável>`. */

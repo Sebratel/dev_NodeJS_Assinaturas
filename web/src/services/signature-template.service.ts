@@ -2,6 +2,7 @@ import type {
   SignatureTemplate,
   SignatureTemplateInput,
   TemplatePreview,
+  TemplateReach,
   TemplateVariables,
 } from '../types/api'
 import { httpClient, unwrap } from './api-client'
@@ -27,5 +28,14 @@ export const signatureTemplateService = {
   preview: (html: string, collaboratorId: string) =>
     unwrap<TemplatePreview>(
       httpClient.post('/v1/template-previews', { html, collaboratorId })
+    ),
+  /** Mede o modelo com os dados de todo mundo: quantos passariam do limite do Gmail. */
+  reach: (html: string, templateId: string | null, asDefault: boolean) =>
+    unwrap<TemplateReach>(
+      httpClient.post('/v1/template-previews/reach', {
+        html,
+        ...(templateId ? { templateId } : {}),
+        asDefault,
+      })
     ),
 }

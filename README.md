@@ -77,9 +77,16 @@ O web usa TypeScript 6.0, não o 7: o typescript-eslint só aceita versões abai
 - **Regras gravadas antes da 1.8.0** (0800, Contato, "Antes do cargo", Frase) são convertidas em variáveis na leitura, com o mesmo resultado. O banco só muda quando a regra é salva de novo; não há migration.
 - O status de cada pessoa pode ser:
   - **Pronta:** tudo preenchido;
-  - **Pendente:** falta dado (celular, ramal);
+  - **Pendente:** falta dado (celular, ramal), nome acima de 65 caracteres ou assinatura acima do limite do Gmail;
   - **Conflito;**
   - **Sem regra.**
+- **Limite do Gmail** (1.13.0): o Gmail recusa assinatura com mais de **10.000 caracteres de HTML** (o HTML já montado e minificado: a indentação do modelo não conta). Quem passa fica **Pendente** ("Passa do limite do Gmail"), com o tamanho e o modelo a enxugar no motivo, e **nunca é gravado**, nem com "incluir pendentes" nem pela gravação automática; antes, a pessoa aparecia Pronta e o lote a pulava. O limite só troca Pronta por Pendente: Conflito e Sem regra continuam como estão.
+- **Tela Modelos:** além da prévia de uma pessoa, o rascunho é medido com os dados de todo mundo (`POST /api/v1/template-previews/reach`), sem salvar nada:
+  - quantos dos que ficam com o modelo ao salvar passam do limite (com "Usar como padrão" ligado, conta também quem hoje cai no padrão), e o rodapé repete "Ao salvar, N pessoas ficam Pendentes";
+  - modelo que ninguém usa mostra quantos passariam se fosse de todos;
+  - **maior: N** abre na prévia a pessoa da maior assinatura.
+
+  É aviso, não bloqueio. Em 04/12/2026, com os modelos de produção: "(menor 2)" (o padrão) chega a 8.882 e ninguém passa; "(menor 1)" como padrão poria 20 pessoas acima (maior 10.041).
 - A simulação (`POST /api/v1/simulations`) mostra quem a regra pega e como os status mudam, antes de salvar. No editor de regra, o Efeito traz também a **prévia da assinatura** de uma pessoa já com a regra do rascunho (clique num nome para trocar), atualizada enquanto se edita.
 
 As regras de 20/11/2026 vêm cadastradas na primeira subida (`api/src/modules/signature-rules/default-signature-rules.ts`).

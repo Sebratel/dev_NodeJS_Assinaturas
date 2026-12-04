@@ -33,6 +33,7 @@ export type IssueCode =
   | 'MISSING_PHONE_0800'
   | 'INVALID_PHONE_0800'
   | 'NAME_TOO_LONG'
+  | 'GMAIL_LIMIT_EXCEEDED'
   | 'ONLY_GENERAL_RULES'
   | 'DEFAULT_PHRASE'
 export type IssueSeverity = 'ERROR' | 'WARNING' | 'INFO'
@@ -501,6 +502,23 @@ export interface TemplatePreview {
   htmlLength: number
   gmailLimit: number
   problems: string[]
+}
+
+export interface TemplateReachCount {
+  people: number
+  over: number
+  maxLength: number
+  /** Dono da maior assinatura, para abrir na prévia. */
+  longest: { id: string; name: string } | null
+}
+
+/** Um rascunho de modelo medido contra todo mundo (limite do Gmail). */
+export interface TemplateReach {
+  gmailLimit: number
+  /** Se o modelo fosse de todos. */
+  everyone: TemplateReachCount
+  /** Quem ficaria com ele ao salvar (inclui quem cai no padrão, se ele virar o padrão). */
+  users: TemplateReachCount
 }
 
 export type ApplicationStatus =

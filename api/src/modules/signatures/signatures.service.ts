@@ -49,6 +49,36 @@ export interface CollaboratorSignature {
   gmailLimit: number;
 }
 
+/** Modelo como a montagem precisa (o da regra ou o padrão). */
+interface TemplateRef {
+  id: string;
+  name: string;
+  html: string;
+}
+
+/** Modelo de cada avaliação: o escolhido pelas regras ou, sem escolha (ou excluído), o padrão. */
+type TemplateOf = (evaluation: SignatureEvaluation) => TemplateRef;
+
+/** Um modelo (ainda não salvo) contra todo mundo: quantos passam do limite do Gmail. */
+export interface TemplateReach {
+  gmailLimit: number;
+  /** Se o modelo fosse de todos. */
+  everyone: TemplateReachCount;
+  /**
+   * Quem ficaria com este modelo ao salvar: quem já o usa (pela regra ou por ser o padrão) e,
+   * se ele passar a ser o padrão, quem hoje cai no padrão. Zero em modelo novo que não é o padrão.
+   */
+  users: TemplateReachCount;
+}
+
+export interface TemplateReachCount {
+  people: number;
+  over: number;
+  maxLength: number;
+  /** Dono da maior assinatura, para abrir na prévia. */
+  longest: { id: string; name: string } | null;
+}
+
 const DEFAULT_IMAGE_BASE_URL = 'https://raw.githubusercontent.com/Sebratel/dev_Sebratel_Images/main/';
 
 /** Junta diretório + regras + configurações e entrega o que as telas precisam. */
@@ -131,9 +161,10 @@ export class SignaturesService {
       this.phraseProfilesService.findAllForEngine(),
       this.loadShownVariables(),
     ]);
-    const evaluation = this.signatureEngine.evaluate(collaborator, rules, phrases, profiles, shown);
-    const template = await this.resolveTemplate(evaluation.decisions.template?.value ?? null);
-    const html = SignatureTemplateHelper.render(evaluation.content, this.imageBaseUrl(), template.html);
+    const evaluated = this.signatureEngine.evaluate(collaborator, rules, phrases, profiles, shown);
+    const template = await this.resolveTemplate(evaluated.decisions.template?.value ?? null);
+    const html = SignatureTemplateHelper.render(evaluated.content, this.imageBaseUrl(), template.html);
+    const evaluation = SignatureEngineService.withGmailLimit(evaluated, html.length, template.name);
     return {
       collaborator,
       evaluation,
@@ -151,16 +182,13 @@ export class SignaturesService {
 
   /** Assinatura final de todo mundo de uma vez (uma leitura de regras/modelos), para a gravação automática. */
   async renderAll(): Promise<Array<{ collaborator: Collaborator; status: SignatureStatusEnum; html: string; htmlLength: number }>> {
-    const { collaborators, evaluations } = await this.evaluateAll();
-    const templates = await this.signatureTemplatesService.findAll();
-    const byId = new Map(templates.map((t) => [t.id, t]));
-    const fallback = templates.find((t) => t.isDefault) ?? (await this.signatureTemplatesService.findDefault());
-    return collaborators.map((collaborator, i) => {
-      const evaluation = evaluations[i];
-      const template = byId.get(evaluation.decisions.template?.value ?? '') ?? fallback;
-      const html = SignatureTemplateHelper.render(evaluation.content, this.imageBaseUrl(), template.html);
-      return { collaborator, status: evaluation.status, html, htmlLength: html.length };
-    });
+    const { collaborators, evaluations, renders } = await this.evaluateAll();
+    return collaborators.map((collaborator, i) => ({
+      collaborator,
+      status: evaluations[i].status,
+      html: renders[i],
+      htmlLength: renders[i].length,
+    }));
   }
 
   /** Prévia de um modelo (ainda não salvo) com os dados de uma pessoa real. */
@@ -227,10 +255,13 @@ export class SignaturesService {
   /** Mostra o efeito de uma regra antes de salvar: quem ela pega e como mudam os status. */
   async simulate(draft: SimulateSignatureRuleDTO): Promise<RuleSimulation> {
     SignatureRulesService.assertConsistent(draft);
-    const { collaborators, evaluations, rules, phrases, profiles, shown } = await this.evaluateAll();
+    const { collaborators, evaluations, rules, phrases, profiles, shown, templateOf } = await this.evaluateAll();
     const draftRule: SignatureRule = { id: draft.id ?? 'draft', ...SignatureRulesService.clean(draft) };
     const nextRules = [...rules.filter((r) => r.id !== draftRule.id), draftRule];
-    const nextEvaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, nextRules, phrases, profiles, shown));
+    const nextEvaluations = this.renderEach(
+      collaborators.map((c) => this.signatureEngine.evaluate(c, nextRules, phrases, profiles, shown)),
+      templateOf,
+    ).evaluations;
     const matchedFlags = collaborators.map((c) => this.signatureEngine.matches(c, draftRule));
     const matchedPeople = collaborators.filter((_, i) => matchedFlags[i]);
 
@@ -244,7 +275,7 @@ export class SignaturesService {
       sample: matchedPeople.slice(0, 8).map(CoverageReportBuilder.sample),
       before: CoverageReportBuilder.countByStatus(evaluations),
       after: CoverageReportBuilder.countByStatus(nextEvaluations),
-      preview: await this.previewOf(draft.previewCollaboratorId, draftRule, collaborators, evaluations, nextEvaluations),
+      preview: this.previewOf(draft.previewCollaboratorId, draftRule, collaborators, evaluations, nextEvaluations, templateOf),
     };
   }
 
@@ -252,21 +283,18 @@ export class SignaturesService {
    * Assinatura renderizada de uma pessoa com a regra do rascunho: a pedida ou, sem ela, a primeira que a regra pega.
    * Compara com a de hoje para dizer se muda. Nada é gravado.
    */
-  private async previewOf(
+  private previewOf(
     collaboratorId: string | undefined,
     draftRule: SignatureRule,
     collaborators: Collaborator[],
     current: SignatureEvaluation[],
     next: SignatureEvaluation[],
-  ): Promise<RulePreview | null> {
+    templateOf: TemplateOf,
+  ): RulePreview | null {
     let index = collaboratorId ? collaborators.findIndex((c) => c.id === collaboratorId) : -1;
     if (index < 0) index = collaborators.findIndex((c) => this.signatureEngine.matches(c, draftRule));
     if (index < 0) return null;
 
-    const templates = await this.signatureTemplatesService.findAll();
-    const byId = new Map(templates.map((t) => [t.id, t]));
-    const fallback = templates.find((t) => t.isDefault) ?? (await this.signatureTemplatesService.findDefault());
-    const templateOf = (evaluation: SignatureEvaluation) => byId.get(evaluation.decisions.template?.value ?? '') ?? fallback;
     const render = (evaluation: SignatureEvaluation) =>
       SignatureTemplateHelper.render(evaluation.content, this.imageBaseUrl(), templateOf(evaluation).html);
 
@@ -312,23 +340,84 @@ export class SignaturesService {
     };
   }
 
+  /**
+   * Todo mundo avaliado e com a assinatura montada. O status já considera o limite do Gmail, que só se conhece
+   * depois de montar (`renders` = HTML final de cada pessoa, na mesma ordem).
+   */
   private async evaluateAll(): Promise<{
     collaborators: Collaborator[];
     evaluations: SignatureEvaluation[];
+    renders: string[];
     rules: SignatureRule[];
     phrases: TeamPhrases;
     profiles: PhraseProfile[];
     shown: ShownVariablesLookup;
+    templateOf: TemplateOf;
   }> {
-    const [collaborators, rules, phrases, profiles, shown] = await Promise.all([
+    const [collaborators, rules, phrases, profiles, shown, templateOf] = await Promise.all([
       this.directoryService.findAll(),
       this.loadRules(),
       this.loadPhrases(),
       this.phraseProfilesService.findAllForEngine(),
       this.loadShownVariables(),
+      this.loadTemplateOf(),
     ]);
-    const evaluations = collaborators.map((c) => this.signatureEngine.evaluate(c, rules, phrases, profiles, shown));
-    return { collaborators, evaluations, rules, phrases, profiles, shown };
+    const { evaluations, renders } = this.renderEach(
+      collaborators.map((c) => this.signatureEngine.evaluate(c, rules, phrases, profiles, shown)),
+      templateOf,
+    );
+    return { collaborators, evaluations, renders, rules, phrases, profiles, shown, templateOf };
+  }
+
+  /** Monta a assinatura de cada avaliação com o modelo dela e põe a pendência de quem passa do limite do Gmail. */
+  private renderEach(evaluations: SignatureEvaluation[], templateOf: TemplateOf) {
+    const base = this.imageBaseUrl();
+    const renders = evaluations.map((e) => SignatureTemplateHelper.render(e.content, base, templateOf(e).html));
+    return {
+      renders,
+      evaluations: evaluations.map((e, i) => SignatureEngineService.withGmailLimit(e, renders[i].length, templateOf(e).name)),
+    };
+  }
+
+  private async loadTemplateOf(): Promise<TemplateOf> {
+    const templates = await this.signatureTemplatesService.findAll();
+    const byId = new Map(templates.map((t) => [t.id, t]));
+    const fallback = templates.find((t) => t.isDefault) ?? (await this.signatureTemplatesService.findDefault());
+    return (evaluation) => byId.get(evaluation.decisions.template?.value ?? '') ?? fallback;
+  }
+
+  /**
+   * Mede um modelo (rascunho da tela Modelos) com os dados de todo mundo, antes de salvar:
+   * quantos passariam do limite do Gmail se fosse de todos, e entre quem ficaria com ele ao salvar
+   * (quem usa `templateId` e, com `asDefault`, quem não tem modelo escolhido por regra).
+   */
+  async templateReach(templateHtml: string, templateId: string | null, asDefault = false): Promise<TemplateReach> {
+    const [{ collaborators, evaluations, templateOf }, templates] = await Promise.all([
+      this.evaluateAll(),
+      this.signatureTemplatesService.findAll(),
+    ]);
+    const existing = new Set(templates.map((t) => t.id));
+    // Sem modelo escolhido por regra (ou escolhido e excluído): segue o padrão, qualquer que seja.
+    const followsDefault = (e: SignatureEvaluation) => !existing.has(e.decisions.template?.value ?? '');
+    const keeps = (e: SignatureEvaluation) => (templateId !== null && templateOf(e).id === templateId) || (asDefault && followsDefault(e));
+    const base = this.imageBaseUrl();
+    const empty = (): TemplateReachCount => ({ people: 0, over: 0, maxLength: 0, longest: null });
+    const everyone = empty();
+    const users = empty();
+    const count = (target: TemplateReachCount, length: number, person: Collaborator) => {
+      target.people++;
+      if (length > GMAIL_SIGNATURE_MAX_LENGTH) target.over++;
+      if (length > target.maxLength) {
+        target.maxLength = length;
+        target.longest = { id: person.id, name: person.name };
+      }
+    };
+    collaborators.forEach((person, i) => {
+      const length = SignatureTemplateHelper.render(evaluations[i].content, base, templateHtml).length;
+      count(everyone, length, person);
+      if (keeps(evaluations[i])) count(users, length, person);
+    });
+    return { gmailLimit: GMAIL_SIGNATURE_MAX_LENGTH, everyone, users };
   }
 
   /**

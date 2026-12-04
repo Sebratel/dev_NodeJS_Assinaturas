@@ -54,14 +54,21 @@ const PESSOAS = [
   person({ id: 'c', name: 'Carla B2B', company: 'Sebratel Empresas', team: 'Vendas Externo', corporateMobile: '47999990001' }),
 ];
 
-function service(people: Collaborator[] = PESSOAS): SignaturesService {
-  const rules = DEFAULT_SIGNATURE_RULES.map((r, i) => ({ ...r, id: `r${i}` }));
+function service(
+  people: Collaborator[] = PESSOAS,
+  templates = [PADRAO, EMPRESAS],
+  baseRules: typeof DEFAULT_SIGNATURE_RULES = DEFAULT_SIGNATURE_RULES,
+): SignaturesService {
+  const rules = baseRules.map((r, i) => ({ ...r, id: `r${i}` }));
   return new SignaturesService(
-    { findAll: async () => people } as unknown as DirectoryService,
+    { findAll: async () => people, findOne: async (id: string) => people.find((p) => p.id === id) } as unknown as DirectoryService,
     { findAll: async () => rules } as unknown as SignatureRulesService,
     { findOne: async () => ({ defaultPhrase: '', byTeam: [] }) } as unknown as SettingsService,
     new SignatureEngineService(),
-    { findAll: async () => [PADRAO, EMPRESAS], findDefault: async () => PADRAO } as unknown as SignatureTemplatesService,
+    {
+      findAll: async () => templates,
+      findDefault: async () => templates.find((t) => t.isDefault) ?? templates[0],
+    } as unknown as SignatureTemplatesService,
     { findAllForEngine: async () => [] } as unknown as PhraseProfilesService,
     new ConfigService({}),
   );
@@ -172,5 +179,60 @@ describe('SignaturesService · status pelo modelo de verdade', () => {
     const { before } = await service([sara]).simulate(rascunho());
     expect(before.READY).toBe(1);
     expect(before.PENDING).toBe(0);
+  });
+});
+
+describe('SignaturesService · limite do Gmail (10.000 caracteres de HTML)', () => {
+  // '<p>' + nome + '</p><i>' + enchimento + '</i>' = 14 + nome + enchimento: "Ana" cabe (9.999), "Maria Aparecida" passa (10.011).
+  const GRANDE = { id: 't-grande', name: 'Grande', isDefault: true, html: `<p>{{nome}}</p><i>${'x'.repeat(9982)}</i>` };
+  const ana = person({ id: 'a', name: 'Ana' });
+  const maria = person({ id: 'm', name: 'Maria Aparecida' });
+  const GRANDE_SEM_PADRAO = { ...GRANDE, id: 't-grande-2', isDefault: false };
+
+  it('quem passa do limite fica Pendente na lista, com o motivo; quem cabe continua Pronta', async () => {
+    const svc = service([ana, maria], [GRANDE]);
+    const items = await svc.listCollaborators({ page: 1, pageSize: 50 } as never);
+    expect(items.find((i) => i.id === 'a')).toMatchObject({ status: 'READY', issueCodes: [] });
+    expect(items.find((i) => i.id === 'm')).toMatchObject({ status: 'PENDING', issueCodes: ['GMAIL_LIMIT_EXCEEDED'] });
+
+    const { evaluation, htmlLength } = await svc.getCollaboratorSignature('m');
+    expect(htmlLength).toBe(10_011);
+    expect(evaluation.issues.find((i) => i.code === 'GMAIL_LIMIT_EXCEEDED')?.message).toBe(
+      'Passa do limite do Gmail: 10.011 de 10.000 caracteres. Enxugue o modelo "Grande".',
+    );
+  });
+
+  it('a gravação automática recebe o HTML já montado e o status com o limite', async () => {
+    const renders = await service([ana, maria], [GRANDE]).renderAll();
+    expect(renders.map((r) => [r.collaborator.id, r.status, r.htmlLength])).toEqual([
+      ['a', 'READY', 9_999],
+      ['m', 'PENDING', 10_011],
+    ]);
+  });
+
+  it('mede um rascunho de modelo contra todo mundo e contra quem já usa o modelo', async () => {
+    const svc = service([ana, maria], [GRANDE, PADRAO]);
+    const reach = await svc.templateReach(GRANDE.html, GRANDE.id);
+    expect(reach).toEqual({
+      gmailLimit: 10_000,
+      everyone: { people: 2, over: 1, maxLength: 10_011, longest: { id: 'm', name: 'Maria Aparecida' } },
+      users: { people: 2, over: 1, maxLength: 10_011, longest: { id: 'm', name: 'Maria Aparecida' } },
+    });
+
+    const novo = await svc.templateReach('<p>{{nome}}</p>', null);
+    expect(novo.users).toEqual({ people: 0, over: 0, maxLength: 0, longest: null });
+    expect(novo.everyone).toMatchObject({ people: 2, over: 0, maxLength: 22 });
+  });
+
+  it('modelo que vai virar o padrão conta quem hoje cai no padrão, mas não quem tem modelo por regra', async () => {
+    // Regra B2B escolhe o modelo Sebratel Empresas: Bruno e Carla ficam com ele; Ana segue o padrão.
+    const b2bComModelo = DEFAULT_SIGNATURE_RULES.map((r, i) =>
+      i === 1 ? { ...r, outputs: { ...r.outputs, templateId: EMPRESAS.id } } : r,
+    );
+    const svc = service(PESSOAS, [PADRAO, EMPRESAS, GRANDE_SEM_PADRAO], b2bComModelo);
+    expect((await svc.templateReach(GRANDE_SEM_PADRAO.html, GRANDE_SEM_PADRAO.id)).users.people).toBe(0);
+    const virandoPadrao = await svc.templateReach(GRANDE_SEM_PADRAO.html, GRANDE_SEM_PADRAO.id, true);
+    expect(virandoPadrao.users).toMatchObject({ people: 1, longest: { id: 'a', name: 'Ana Interna' } });
+    expect((await svc.templateReach(GRANDE_SEM_PADRAO.html, null, true)).users.people).toBe(1);
   });
 });

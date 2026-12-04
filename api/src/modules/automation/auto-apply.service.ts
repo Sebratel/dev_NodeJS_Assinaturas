@@ -7,6 +7,7 @@ import { SettingsService } from '../settings/settings.service.js';
 import { SettingKeyEnum } from '../settings/types/setting-key.enum.js';
 import { SignatureApplicationsService } from '../signature-applications/signature-applications.service.js';
 import { AUTOMATION_REQUESTER } from '../signature-applications/types/application-requester.js';
+import { GMAIL_SIGNATURE_MAX_LENGTH } from '../signatures/signature-template.helper.js';
 import { SignaturesService } from '../signatures/signatures.service.js';
 import { SignatureStatusEnum } from '../signatures/types/signature-status.enum.js';
 import { AutoApplyPlanner } from './auto-apply.planner.js';
@@ -123,7 +124,8 @@ export class AutoApplyService implements OnModuleInit {
         createdAt: r.collaborator.createdAt,
         status: r.status,
         html: r.html,
-        blocked: isNameTooLong(r.collaborator.name),
+        // Nunca gravam, nem com "incluir pendentes": a gravação recusaria e a pessoa voltaria a cada leitura do AD.
+        blocked: isNameTooLong(r.collaborator.name) || r.htmlLength > GMAIL_SIGNATURE_MAX_LENGTH,
       }));
       const plan = AutoApplyPlanner.plan(people, index, settings, new Date());
       this.waitingData = plan.waitingData;
