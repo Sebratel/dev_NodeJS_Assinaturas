@@ -122,6 +122,7 @@ export const ISSUE_LABELS: Record<IssueCode, string> = {
   MISSING_PHONE_0800: 'Sem 0800',
   INVALID_PHONE_0800: '0800 errado no AD',
   NAME_TOO_LONG: 'Nome passa de 65 caracteres',
+  GMAIL_LIMIT_EXCEEDED: 'Passa do limite do Gmail',
   ONLY_GENERAL_RULES: 'Só a regra geral vale',
   DEFAULT_PHRASE: 'Usa a frase padrão',
 }

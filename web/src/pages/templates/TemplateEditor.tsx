@@ -20,7 +20,11 @@ import { ApiError } from '../../services/api-client'
 import { collaboratorService } from '../../services/collaborator.service'
 import { derivedQueryRoots, queryKeys } from '../../services/query-keys'
 import { signatureTemplateService } from '../../services/signature-template.service'
-import type { SignatureTemplate, SignatureTemplateInput } from '../../types/api'
+import type {
+  SignatureTemplate,
+  SignatureTemplateInput,
+  TemplateReach,
+} from '../../types/api'
 import { formatNumber } from '../../utils/format'
 import { formatTemplateHtml } from '../../utils/format-template-html'
 
@@ -87,6 +91,19 @@ export function TemplateEditor({
     enabled: Boolean(personId && debouncedHtml.trim()),
     placeholderData: (previous) => previous,
   })
+  // Mede o rascunho com todo mundo (mais pesado que a prévia): espera a digitação parar.
+  const reachHtml = useDebouncedValue(draft.html, 1200)
+  const reach = useQuery({
+    queryKey: ['template-reach', reachHtml, template?.id, draft.isDefault],
+    queryFn: () =>
+      signatureTemplateService.reach(
+        reachHtml,
+        template?.id ?? null,
+        draft.isDefault
+      ),
+    enabled: Boolean(reachHtml.trim()),
+    placeholderData: (previous) => previous,
+  })
 
   const afterChange = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.templates })
@@ -118,6 +135,12 @@ export function TemplateEditor({
   const problems = preview.data?.problems ?? []
   const tooLong =
     (preview.data?.htmlLength ?? 0) > (preview.data?.gmailLimit ?? Infinity)
+  const pendingOnSave = reach.data?.users.over ?? 0
+  // Abre na prévia a pessoa da maior assinatura.
+  const showPerson = (person: { id: string; name: string }) => {
+    setPersonSearch(person.name)
+    setPersonId(person.id)
+  }
 
   return (
     <Drawer
@@ -162,6 +185,13 @@ export function TemplateEditor({
               {!apiError &&
                 problems.length > 0 &&
                 'Corrija os problemas do modelo para salvar.'}
+              {!apiError && problems.length === 0 && pendingOnSave > 0 && (
+                <span className="text-amber-700 dark:text-amber-300">
+                  Ao salvar, {formatNumber(pendingOnSave)}{' '}
+                  {pendingOnSave === 1 ? 'pessoa fica' : 'pessoas ficam'}{' '}
+                  Pendente{pendingOnSave === 1 ? '' : 's'} (limite do Gmail).
+                </span>
+              )}
             </span>
             <Button onClick={onClose}>Cancelar</Button>
             <Button
@@ -256,6 +286,9 @@ export function TemplateEditor({
               {formatNumber(preview.data.gmailLimit)} caracteres do Gmail
             </p>
           )}
+          {reach.data && (
+            <GmailReachNote reach={reach.data} onShowPerson={showPerson} />
+          )}
           {problems.map((problem) => (
             <Badge
               key={problem}
@@ -312,5 +345,63 @@ export function TemplateEditor({
         </div>
       </div>
     </Drawer>
+  )
+}
+
+const countPeople = (n: number) =>
+  n === 1 ? '1 pessoa' : `${formatNumber(n)} pessoas`
+
+/**
+ * Limite do Gmail com o rascunho: entre quem fica com o modelo ao salvar e, se ninguém fica,
+ * se ele fosse de todos. Só avisa; quem passar fica Pendente e não é gravado.
+ */
+function GmailReachNote({
+  reach,
+  onShowPerson,
+}: {
+  reach: TemplateReach
+  onShowPerson: (person: { id: string; name: string }) => void
+}) {
+  const { users, everyone } = reach
+  const scope = users.people > 0 ? users : everyone
+  const longest = scope.longest
+  const biggest = longest && (
+    <>
+      {' · '}
+      <button
+        type="button"
+        title={`Ver na prévia: ${longest.name}`}
+        onClick={() => onShowPerson(longest)}
+        className="font-semibold tabular-nums underline-offset-2 hover:underline"
+      >
+        maior: {formatNumber(scope.maxLength)}
+      </button>
+    </>
+  )
+  const [tone, text] =
+    users.people > 0
+      ? users.over > 0
+        ? [
+            'text-rose-700 dark:text-rose-300',
+            `${formatNumber(users.over)} de ${countPeople(users.people)} que ficam com este modelo ${users.over === 1 ? 'passa' : 'passam'} do limite e ${users.over === 1 ? 'fica Pendente' : 'ficam Pendentes'}`,
+          ]
+        : [
+            'text-on-surface-variant',
+            `Cabe para ${users.people === 1 ? 'a pessoa' : `as ${countPeople(users.people)}`} que ficam com este modelo`,
+          ]
+      : everyone.over > 0
+        ? [
+            'text-amber-700 dark:text-amber-300',
+            `Ninguém usa este modelo ainda. Se fosse de todos, ${countPeople(everyone.over)} ${everyone.over === 1 ? 'passaria' : 'passariam'} do limite`,
+          ]
+        : [
+            'text-on-surface-variant',
+            'Ninguém usa este modelo ainda; caberia para todos',
+          ]
+  return (
+    <p className={`text-xs ${tone}`} role="status">
+      {text}
+      {biggest}
+    </p>
   )
 }

@@ -139,6 +139,22 @@ describe('SignatureEngineService', () => {
     expect(limite.issues.map((i) => i.code)).not.toContain(SignatureIssueCodeEnum.NAME_TOO_LONG);
   });
 
+  it('assinatura montada acima de 10.000 caracteres: Pronta vira Pendente; Conflito e Sem regra continuam', () => {
+    const pronta = engine.evaluate(person({ team: 'Suporte Técnico', extension: '4021' }), rules, phrases);
+    expect(pronta.status).toBe(SignatureStatusEnum.READY);
+    expect(SignatureEngineService.withGmailLimit(pronta, 10_000, 'Padrão')).toBe(pronta);
+
+    const grande = SignatureEngineService.withGmailLimit(pronta, 10_001, 'Padrão');
+    expect(grande.status).toBe(SignatureStatusEnum.PENDING);
+    expect(grande.issues.at(-1)).toEqual({
+      code: SignatureIssueCodeEnum.GMAIL_LIMIT_EXCEEDED,
+      severity: 'ERROR',
+      message: 'Passa do limite do Gmail: 10.001 de 10.000 caracteres. Enxugue o modelo "Padrão".',
+    });
+    const conflito = { ...pronta, status: SignatureStatusEnum.CONFLICT };
+    expect(SignatureEngineService.withGmailLimit(conflito, 12_000, 'Padrão').status).toBe(SignatureStatusEnum.CONFLICT);
+  });
+
   it('o nome editado no painel é o que sai em {{nome}}', () => {
     const editado = person({ name: 'Ana Souza', directoryName: 'Ana Paula de Souza', edited: { name: true, informedMobile: false } });
     expect(engine.evaluate(editado, rules, phrases).content.values.nome).toBe('Ana Souza');

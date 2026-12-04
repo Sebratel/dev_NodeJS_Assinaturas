@@ -257,17 +257,19 @@ export class SignatureApplicationsService {
           `Nome com ${collaborator.name.length} caracteres (limite ${COLLABORATOR_NAME_MAX_LENGTH}): encurte no painel da pessoa.`,
         );
       }
-      const allowed =
-        evaluation.status === SignatureStatusEnum.READY || (evaluation.status === SignatureStatusEnum.PENDING && batch.includePending);
-      if (!allowed) return await this.record(batch, base, ApplicationStatusEnum.SKIPPED, `Assinatura ${STATUS_TEXT[evaluation.status]}.`);
       if (signature.htmlLength > GMAIL_SIGNATURE_MAX_LENGTH) {
+        const length = signature.htmlLength.toLocaleString('pt-BR');
+        const limit = GMAIL_SIGNATURE_MAX_LENGTH.toLocaleString('pt-BR');
         return await this.record(
           batch,
           base,
           ApplicationStatusEnum.SKIPPED,
-          `Passa do limite do Gmail (${signature.htmlLength} caracteres).`,
+          `Passa do limite do Gmail (${length} de ${limit} caracteres): enxugue o modelo "${signature.template.name}".`,
         );
       }
+      const allowed =
+        evaluation.status === SignatureStatusEnum.READY || (evaluation.status === SignatureStatusEnum.PENDING && batch.includePending);
+      if (!allowed) return await this.record(batch, base, ApplicationStatusEnum.SKIPPED, `Assinatura ${STATUS_TEXT[evaluation.status]}.`);
 
       const primary = await this.gmail.getPrimary(collaborator.email);
       base.sendAsEmail = primary.sendAsEmail;

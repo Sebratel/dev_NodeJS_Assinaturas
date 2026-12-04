@@ -17,6 +17,7 @@ function setup(
     name?: string;
     status?: string;
     includePending?: boolean;
+    htmlLength?: number;
   } = {},
 ) {
   const log: string[] = [];
@@ -49,9 +50,9 @@ function setup(
     getCollaboratorSignature: async () => ({
       collaborator: { email: 'ana@sebratel.com.br', name: options.name ?? 'Ana' },
       evaluation: { status: options.status ?? 'READY' },
-      template: { id: 't1' },
+      template: { id: 't1', name: 'Padrão' },
       html: NEW,
-      htmlLength: NEW.length,
+      htmlLength: options.htmlLength ?? NEW.length,
     }),
   };
   const service = new SignatureApplicationsService(
@@ -122,6 +123,16 @@ describe('SignatureApplicationsService · nome acima de 65 caracteres', () => {
     expect(batch.items[0]).toMatchObject({
       status: 'SKIPPED',
       reason: `Nome com ${nome.length} caracteres (limite 65): encurte no painel da pessoa.`,
+    });
+  });
+
+  it('assinatura acima do limite do Gmail também nunca é gravada, e o motivo diz qual modelo enxugar', async () => {
+    const { log, batch, applyOne } = setup({ status: 'PENDING', includePending: true, htmlLength: 10_005 });
+    await applyOne();
+    expect(log).not.toContain('gmail gravado');
+    expect(batch.items[0]).toMatchObject({
+      status: 'SKIPPED',
+      reason: 'Passa do limite do Gmail (10.005 de 10.000 caracteres): enxugue o modelo "Padrão".',
     });
   });
 
